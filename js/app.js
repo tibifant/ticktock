@@ -15,6 +15,154 @@ let hourFont;
 let _cachedPoints = null;
 let _cacheKey = '';
 
+let blob;
+let bubbles = [];
+
+const W = 1920;
+const H = 1080;
+const SAFE_PAD = 24; // kleiner Sicherheitsrand
+// --- Farben & Stil ---
+const ORANGE = '#FF3A01';
+const MAGENTA = '#FF007B';  // cyberpunkiges Magenta
+const BG = '#000A4A';
+// --- Farb-Helfer ---
+function osc01(t, hz = 0.05, phase = 0) {
+  // Sinus-Oszillator 0..1 (hz = Schwingungen pro Sekunde; 0.05 ≈ 20 s für hin & zurück)
+  return (sin(TAU * hz * t + phase) + 1) * 0.5;
+}
+function rgbaFromP5Color(c, a = 1.0) {
+  return rgba(red(c),green(c),blue(c),a);
+}
+function mixColor01(u) {
+  // Interpoliert zwischen ORANGE und MAGENTA
+  const c1 = color(ORANGE);
+  const c2 = color(MAGENTA);
+  return lerpColor(c1, c2, constrain(u, 0, 1));
+}
+function lighten(c, amt = 0.35) {
+  // mischt Richtung Weiß
+  return lerpColor(c, color(255), amt);
+}
+function darken(c, amt = 0.35) {
+  // mischt Richtung Schwarz
+  return lerpColor(c, color(0), amt);
+}
+
+class BlobLiquid {
+  constructor(cx, cy, baseR) {
+    this.cx = cx;
+    this.cy = cy;
+    this.baseR = baseR;
+    this.noiseScale = 0.8;
+    this.jitter = 100;
+    this.points = 200;
+  }
+  edgeAtAngle(a, t) {
+    const n = noise(
+      cos(a) * this.noiseScale + 10 + t * 0.15,
+      sin(a) * this.noiseScale + 20 + t * 0.15
+    );
+    const r = this.baseR + map(n, 0, 1, -this.jitter, this.jitter);
+    return createVector(this.cx + cos(a) * r, this.cy + sin(a) * r);
+  }
+  draw(t) {
+    noStroke();
+    fill(ORANGE);
+    beginShape();
+    for (let i = 0; i < this.points; i++) {
+      const a = map(i, 0, this.points, PI * 0.75, TAU + PI * 0.15);
+      const p = this.edgeAtAngle(a, t);
+      vertex(p.x - 100, p.y + 200);
+    }
+    vertex(-100, H);
+    vertex(0, 0.9 * H);
+    endShape(CLOSE);
+  }
+  spawnPoint(t) {
+    const a = random(PI * 1.1, PI * 1.45);
+    const edge = this.edgeAtAngle(a, t);
+    const inward = p5.Vector.sub(createVector(this.cx, this.cy), edge).setMag(24);
+    edge.add(inward);
+    return edge;
+  }
+}
+// --- BLASENKLASSE ---
+class Bubble {
+  constructor(x, y, r, label) {
+    this.x = x;
+    this.y = y;
+    this.r = r;
+    this.label = label;
+    this.popping = false;
+    this.popProgress = 0;
+    this.done = false;
+    this.particles = [];
+// etwas schnellerer Auftrieb mit leichter Varianz
+    this.vy = random(-0.8, -1.8);
+    this.vx = random(-0.1, 0.3);
+  }
+  startPop() {
+    if (this.popping) return;
+    this.popping = true;
+    for (let i = 0; i < 18; i++) {
+      this.particles.push({
+        x: this.x,
+        y: this.y,
+        vx: cos(random(TWO_PI)) * random(1, 3),
+        vy: sin(random(TWO_PI)) * random(1, 3),
+        alpha: 255,
+        size: random(3, 6)
+      });
+    }
+  }
+  update() {
+    if (!this.popping) {
+      this.x += this.vx;
+      this.y += this.vy;  // schnellerer Aufstieg
+    } else {
+      this.popProgress += 0.05;
+      if (this.popProgress > 1) this.done = true;
+    }
+// Partikel updaten
+    for (let p of this.particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.alpha -= 4;
+    }
+    this.particles = this.particles.filter(p => p.alpha > 0);
+  }
+  show() {
+    if (!this.popping) {
+      let grad = drawingContext.createRadialGradient(
+        this.x - this.r * 0.3, this.y - this.r * 0.3, this.r * 0.1,
+        this.x, this.y, this.r
+      );
+      grad.addColorStop(0, "rgba(255,200,100,0.6)");
+      grad.addColorStop(0.5, "rgba(255,150,0,0.4)");
+      grad.addColorStop(1, "rgba(255,100,0,0.2)");
+      drawingContext.fillStyle = grad;
+      circle(this.x, this.y, this.r * 2);
+      fill(0);
+      noStroke();
+      textAlign(CENTER, CENTER);
+      textSize(this.r * 0.85);
+      text(this.label, this.x, this.y + 1);
+    } else {
+      let scale = 1 + this.popProgress * 0.5;
+      let fade = 1 - this.popProgress;
+      fill(255, 150, 0, 200 * fade);
+      noStroke();
+      circle(this.x, this.y, this.r * 2 * scale);
+    }
+
+    for (let p of this.particles) {
+      fill(255, 160, 0, p.alpha);
+      noStroke();
+      circle(p.x, p.y, p.size);
+    }
+  }
+}
+
 function preload() {
   hourFont = loadFont('fonts/Zain-Regular.ttf');
 }
@@ -24,6 +172,7 @@ function setup() {
   textAlign(CENTER, CENTER);
   noStroke();
   frameRate(120);
+  blob = new BlobLiquid(width * 0.18, height * 0.82, 360);
 }
 
 function updateTime() {
@@ -97,6 +246,8 @@ function draw() {
   fill(255)
   drawNumberPoints(1920/2-200,1080/2 - 250, 300, hour1);
   drawNumberPoints(1920/2+200,1080/2 - 250, 300, hour2);
+
+  drawBlobAndBubbles()
 }
 
 function onSecondChange() {
@@ -109,6 +260,26 @@ function onMinuteChange() {
 
 function onHourChange() {
   background(0,0,255)
+}
+
+function drawBlobAndBubbles() {
+  blob.draw(secondPercentage)
+
+  if (secondChanged) {
+    if (bubbles.length > 0) {
+      bubbles[bubbles.length - 1].startPop();
+    }
+    const p = blob.spawnPoint(secondPercentage);
+    const r = random(40, 60);
+    bubbles.push(new Bubble(p.x, p.y, r, nf(second, 2)));
+  }
+
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i];
+    b.update();
+    b.show();
+    if (b.done) bubbles.splice(i, 1);
+  }
 }
 
 function debugFontDisplay(font) {
