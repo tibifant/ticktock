@@ -6,6 +6,10 @@ let hour = 0;
 let minute = 0;
 let second = 0;
 
+let hourChanged = false;
+let minuteChanged = false;
+let secondChanged = false;
+
 function setup() {
   createCanvas(1920, 1080);
   textAlign(CENTER, CENTER);
@@ -16,9 +20,33 @@ function setup() {
 function updateTime() {
   // get precise current time from Date (includes milliseconds)
   const now = new Date();
-  hour = now.getHours();
-  minute = now.getMinutes();
-  second = now.getSeconds();
+
+  const newHour = now.getHours();
+  const newMinute = now.getMinutes();
+  const newSecond = now.getSeconds();
+
+  hourChanged = false;
+  minuteChanged = false;
+  secondChanged = false;
+
+  if (newSecond !== second) {
+    second = newSecond;
+    secondChanged = true;
+    onSecondChange();
+  }
+
+  if (newMinute !== minute) {
+    minute = newMinute;
+    minuteChanged = true;
+    onMinuteChange();
+  }
+
+  if (newHour !== hour) {
+    hour = newHour;
+    hourChanged = true;
+    onHourChange();
+  }
+
   const ms = now.getMilliseconds();
 
   // fraction of the current hour: 0 <= hourPercentage < 1
@@ -43,10 +71,23 @@ function debugTimeDisplay() {
   text('secondPercentage: ' + secondPercentage.toFixed(8), width / 2, height / 2 + 80);
 }
 
-function draw() {
-  updateTime()
 
+function draw() {
   background(20, 24, 30);
 
+  updateTime();
+
   debugTimeDisplay()
+}
+
+function onSecondChange() {
+  background(255,0,0)
+}
+
+function onMinuteChange() {
+  background(0,255,0)
+}
+
+function onHourChange() {
+  background(0,0,255)
 }
