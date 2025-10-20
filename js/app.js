@@ -87,7 +87,12 @@ function draw() {
 
   debugTimeDisplay()
 
-  drawNumberEye(100,100, 300, nf(hour, 2), { pointSize: 8, sampleFactor: 0.2 });
+  const hourString = nf(hour, 2)
+  const hour1 = hourString.charAt(0);
+  const hour2 = hourString.charAt(1);
+
+  drawNumberEye(1920/2-200,1080/2 - 250, 300, hour1);
+  drawNumberEye(1920/2+200,1080/2 - 250, 300, hour2);
 }
 
 function onSecondChange() {
@@ -141,8 +146,9 @@ console.log(font)
 }
 
 function drawNumberEye(x, y, size, numberStr, opts = {}) {
-  const sampleFactor = opts.sampleFactor ?? 0.14; // density of points
-  const basePointSize = opts.pointSize ?? max(2, size * 0.01);
+  x = x-(size/8)
+  const sampleFactor = opts.sampleFactor ?? 0.05; // density of points
+  const basePointSize = opts.pointSize ?? max(2, size * 0.05);
 
   // build a cache key so we don't call textToPoints every frame
   const key = `${numberStr}|${size}|${sampleFactor}`;
@@ -159,17 +165,16 @@ function drawNumberEye(x, y, size, numberStr, opts = {}) {
   const offsetY = y - (b.y + b.h / 2);
 
   noStroke();
-  // animate point size with secondPercentage (0..1) if available
-  const anim = typeof secondPercentage === 'number' ? secondPercentage : 0;
+
   for (let i = 0; i < _cachedPoints.length; i++) {
     const p = _cachedPoints[i];
     // optional subtle jitter per-point
-    const jitter = (noise(p.x * 0.01, p.y * 0.01, frameCount * 0.01) - 0.5) * (basePointSize * 0.6);
+    const jitter = (noise(p.x * 0.01, p.y * 0.01, frameCount * 0.01) - 0.5) * (basePointSize * 1.6);
     const px = p.x + offsetX + jitter;
     const py = p.y + offsetY + jitter;
 
     // size varies by animation and small per-point noise
-    const s = basePointSize * (0.6 + anim * 2.4) * (0.8 + 0.4 * noise(i * 0.05 + frameCount * 0.02));
+    const s = basePointSize;
     fill(255, 220);
     ellipse(px, py, s, s);
   }
