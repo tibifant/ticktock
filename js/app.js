@@ -2,7 +2,7 @@
 let balls = [];
 
 function setup() {
-  createCanvas(windowWidth, windowHeight);
+  createCanvas(1920, 1080);
   noStroke();
   // seed with a few balls
   for (let i = 0; i < 8; i++) {
