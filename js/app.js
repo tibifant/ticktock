@@ -10,6 +10,12 @@ let hourChanged = false;
 let minuteChanged = false;
 let secondChanged = false;
 
+let hourFont;
+
+function preload() {
+  hourFont = loadFont('fonts/Zain-Regular.ttf');
+}
+
 function setup() {
   createCanvas(1920, 1080);
   textAlign(CENTER, CENTER);
@@ -77,6 +83,8 @@ function draw() {
   updateTime();
 
   debugTimeDisplay()
+
+  debugFontDisplay(hourFont)
 }
 
 function onSecondChange() {
@@ -89,4 +97,46 @@ function onMinuteChange() {
 
 function onHourChange() {
   background(0,0,255)
+}
+
+function drawNumberEye(x, y, size, number) {
+
+}
+
+function debugFontDisplay(font) {
+  const loaded = !!font;
+  let fontName =  "Unknown Font";
+
+  console.log(Object.keys(font))
+
+  if (font && font.font && font.font.names && font.font.names.fullName && font.font.names.fullName.en) {
+    fontName = font.font.names.fullName.en;
+  }
+
+  const status = loaded ? 'Font loaded: ' +  fontName: 'Font NOT loaded';
+console.log(font)
+
+
+  push();
+  // translucent panel for readability
+  noStroke();
+  fill(0, 0, 0, 180);
+  rect(12, 12, 420, 92, 6);
+
+  // use the loaded font if available
+  if (loaded) {
+    textFont(font);
+  } else {
+    textFont(); // fallback to default
+  }
+
+  textAlign(LEFT, TOP);
+  fill(255);
+  textSize(20);
+  text(status, 24, 20);
+
+  // larger sample glyphs to visually verify
+  textSize(48);
+  text('0123456789 :', 24, 48);
+  pop();
 }
