@@ -71,7 +71,6 @@ function debugTimeDisplay() {
   text('secondPercentage: ' + secondPercentage.toFixed(8), width / 2, height / 2 + 80);
 }
 
-
 function draw() {
   background(20, 24, 30);
 
