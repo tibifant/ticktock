@@ -18,6 +18,14 @@ let _cacheKey = '';
 let blob;
 let bubbles = [];
 
+let numbers = [];
+let lastSpawnTime = 0;
+
+const NUMBERS_PER_GROUP = 20;
+const FUTURE_MINUTES = 5;       // only show 5 upcoming minutes
+const TRAVEL_TIME_PER_MINUTE = 60; // seconds each minute travels
+const SPAWN_INTERVAL = 60 * 1000;  // spawn new set once per minute
+
 const W = 1920;
 const H = 1080;
 const SAFE_PAD = 24; // kleiner Sicherheitsrand
@@ -248,6 +256,8 @@ function draw() {
   drawNumberPoints(1920/2+200,1080/2 - 250, 300, hour2);
 
   drawBlobAndBubbles()
+
+  drawSPiral()
 }
 
 function onSecondChange() {
@@ -469,5 +479,143 @@ function drawColorBlindCircle(x, y, size, opts = {}) {
 // small helper clamp (since p5 doesn't expose clamp globally in strict mode)
 function clamp(v, a, b) {
   return max(a, min(b, v));
+}
+
+function drawSPiral(){
+  translate(width * 0.80, height / 2);
+
+  let m = minute;
+  let s = second;
+
+  // Spawn only if a full minute passed since last
+  if (s - lastSpawnTime > SPAWN_INTERVAL) {
+    lastSpawnTime = ms;
+
+    // Generate next FUTURE_MINUTES sequence without clearing old ones
+    for (let i = 0; i < FUTURE_MINUTES; i++) {
+      let futureMinute = (m + i + 1) % 60;
+      if (futureMinute === 0) futureMinute = 60;
+
+      let displayMinute = nf(futureMinute, 2);
+      let travelDuration = TRAVEL_TIME_PER_MINUTE * (i + 1);
+
+      for (let j = 0; j < NUMBERS_PER_GROUP; j++) {
+        numbers.push({
+          value: displayMinute,
+          born: ms + j * (travelDuration * 1000 / NUMBERS_PER_GROUP),
+          travelDuration: travelDuration
+        });
+      }
+    }
+  }
+
+  
+
+  // --- Spiral path ---
+  stroke(255, 120, 0);
+  strokeWeight(16);
+  noFill();
+  beginShape();
+
+  let tailStartX = -width / 6;
+  let tailStartY = -height / 4.2;
+  vertex(tailStartX, tailStartY);
+
+  let startAngle = -HALF_PI;
+  let endAngle = startAngle + TWO_PI * 3.5;
+  let maxRadius = width / 8;
+  let circleRadius = 45;
+
+  for (let a = startAngle; a < endAngle; a += 0.05) {
+    let r;
+    if (a < startAngle + TWO_PI * 1) {
+      r = map(a, startAngle, startAngle + TWO_PI * 1, maxRadius, maxRadius * 0.7);
+    } else {
+      r = map(a, startAngle + TWO_PI * 1, endAngle, maxRadius * 0.7, circleRadius);
+    }
+
+    let wavy = sin(a * 5) * 6;
+    let x = (r + wavy) * cos(a);
+    let y = (r + wavy) * sin(a);
+    vertex(x, y);
+  }
+  endShape();
+  noStroke();
+
+  // --- Animate numbers ---
+  for (let i = 0; i < numbers.length; i++) {
+    let life = (ms - numbers[i].born) / 1000.0;
+    if (life < 0) continue;
+
+    let travelDuration = numbers[i].travelDuration;
+    if (life > travelDuration) continue; // finished traveling → fade out naturally
+
+    let a_num;
+    let r_num;
+    let currentAngleProgress = map(life, 0, travelDuration, startAngle - PI * 1.5, endAngle);
+
+    if (currentAngleProgress < startAngle) {
+      let spiralStartX = maxRadius * cos(startAngle);
+      let spiralStartY = maxRadius * sin(startAngle);
+      let tailProgressX = map(currentAngleProgress, startAngle - PI * 1.5, startAngle, tailStartX, spiralStartX);
+      let tailProgressY = map(currentAngleProgress, startAngle - PI * 1.5, startAngle, tailStartY, spiralStartY);
+      drawSpiralNumber(numbers[i].value, tailProgressX, tailProgressY, 255);
+      continue;
+    }
+
+    a_num = currentAngleProgress;
+    if (a_num < startAngle + TWO_PI * 1) {
+      r_num = map(a_num, startAngle, startAngle + TWO_PI * 1, maxRadius, maxRadius * 0.7);
+    } else {
+      r_num = map(a_num, startAngle + TWO_PI * 1, endAngle, maxRadius * 0.7, circleRadius);
+    }
+
+    let wavy_num = sin(a_num * 5) * 6;
+    let x = (r_num + wavy_num) * cos(a_num);
+    let y = (r_num + wavy_num) * sin(a_num);
+
+    let alpha = 255;
+    if (r_num < circleRadius + 10) {
+      let fadeProgress = map(r_num, circleRadius + 10, circleRadius, 0, 1);
+      alpha = map(fadeProgress, 0, 1, 255, 0);
+      if (r_num < circleRadius) {
+        x = 0;
+        y = 0;
+      }
+    }
+
+    drawSpiralNumber(numbers[i].value, x, y, alpha);
+  }
+
+   // --- Center circle ---
+  push();
+  noStroke();
+  fill(255, 240, 220);
+  circle(0, 0, circleRadius * 2);
+  drawingContext.shadowBlur = 25;
+  drawingContext.shadowColor = 'rgba(255,150,80,0.5)';
+  fill(255, 90, 0);
+  textSize(65);
+  textStyle(BOLD);
+  text((m === 0) ? '60' : nf(m, 2), 0, 0);
+  pop();
+}
+
+// Limit array length (prevent memory overload)
+  if (numbers.length > NUMBERS_PER_GROUP * FUTURE_MINUTES * 5) {
+    numbers.splice(0, numbers.length - NUMBERS_PER_GROUP * FUTURE_MINUTES * 5);
+  }
+
+// Circle + number for spiral
+function drawSpiralNumber(val, x, y, alpha) {
+  push();
+  noStroke();
+  fill(255, 140, 0, alpha * 0.4);
+  circle(x, y, 35);
+  textSize(25);
+  fill(255, 90, 0, alpha);
+  textStyle(BOLD);
+  text(val, x, y);
+  pop();
 }
 
