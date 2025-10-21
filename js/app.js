@@ -206,6 +206,7 @@ function updateTime() {
   }
 
   const ms = now.getMilliseconds();
+  millisecond = ms;
 
   // fraction of the current hour: 0 <= hourPercentage < 1
   hourPercentage = (minute * 60 + second + ms / 1000) / 3600;
@@ -475,18 +476,15 @@ const NUMBERS_PER_GROUP = 20; // numbers spawned per minute
 function drawSpiral(x, y, size) {
   translate(width * 0.65, height / 2);
 
-  let m = minute;
-  let s = second;
   let ms = millis();
 
   // Spawn numbers at the start of each minute
   if (minuteChanged) {
-
-    let nextMinute = (m + 1) % 60;
+    let nextMinute = (minute + 1) % 60;
     let displayMinute = (nextMinute === 0) ? '60' : nf(nextMinute, 2);
 
     // Calculate dynamic travel duration to reach center exactly at next minute
-    let remainingSeconds = 60 - s; // time until next minute
+    let remainingSeconds = 60 - second; // time until next minute
     let travelDuration = remainingSeconds; // travel time in seconds
 
     for (let i = 0; i < NUMBERS_PER_GROUP; i++) {
@@ -579,7 +577,7 @@ function drawSpiral(x, y, size) {
   }
 
   // --- Display CURRENT minute in center ---
-  let currentMinuteDisplay = (m === 0) ? '60' : nf(m, 2);
+  let currentMinuteDisplay = (minute === 0) ? '60' : nf(minute, 2);
   push();
   fill(255, 90, 0);
   textSize(84);
