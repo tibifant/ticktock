@@ -488,8 +488,10 @@ function drawSPiral(){
   let s = second;
 
   // Spawn only if a full minute passed since last
+  
+  //it has to be with ms
   if (s - lastSpawnTime > SPAWN_INTERVAL) {
-    lastSpawnTime = ms;
+    lastSpawnTime = s;
 
     // Generate next FUTURE_MINUTES sequence without clearing old ones
     for (let i = 0; i < FUTURE_MINUTES; i++) {
@@ -509,9 +511,7 @@ function drawSPiral(){
     }
   }
 
-  
-
-  // --- Spiral path ---
+   // --- Spiral path ---
   stroke(255, 120, 0);
   strokeWeight(16);
   noFill();
@@ -587,7 +587,7 @@ function drawSPiral(){
     drawSpiralNumber(numbers[i].value, x, y, alpha);
   }
 
-   // --- Center circle ---
+  // --- Center circle ---
   push();
   noStroke();
   fill(255, 240, 220);
@@ -599,12 +599,14 @@ function drawSPiral(){
   textStyle(BOLD);
   text((m === 0) ? '60' : nf(m, 2), 0, 0);
   pop();
-}
 
-// Limit array length (prevent memory overload)
+  // Limit array length (prevent memory overload)
   if (numbers.length > NUMBERS_PER_GROUP * FUTURE_MINUTES * 5) {
     numbers.splice(0, numbers.length - NUMBERS_PER_GROUP * FUTURE_MINUTES * 5);
   }
+}
+
+
 
 // Circle + number for spiral
 function drawSpiralNumber(val, x, y, alpha) {
