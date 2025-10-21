@@ -5,6 +5,7 @@ let secondPercentage = 0;
 let hour = 0;
 let minute = 0;
 let second = 0;
+let miliseconds = 0;
 
 let hourChanged = false;
 let minuteChanged = false;
@@ -214,6 +215,7 @@ function updateTime() {
   }
 
   const ms = now.getMilliseconds();
+  miliseconds = ms;
 
   // fraction of the current hour: 0 <= hourPercentage < 1
   hourPercentage = (minute * 60 + second + ms / 1000) / 3600;
@@ -482,16 +484,16 @@ function clamp(v, a, b) {
 }
 
 function drawSPiral(){
+  const nowMs = Date.now();
   translate(width * 0.80, height / 2);
 
   let m = minute;
   let s = second;
 
   // Spawn only if a full minute passed since last
-  
+
   //it has to be with ms
-  if (s - lastSpawnTime > SPAWN_INTERVAL) {
-    lastSpawnTime = s;
+  if (minuteChanged) {
 
     // Generate next FUTURE_MINUTES sequence without clearing old ones
     for (let i = 0; i < FUTURE_MINUTES; i++) {
@@ -504,7 +506,7 @@ function drawSPiral(){
       for (let j = 0; j < NUMBERS_PER_GROUP; j++) {
         numbers.push({
           value: displayMinute,
-          born: ms + j * (travelDuration * 1000 / NUMBERS_PER_GROUP),
+          born: nowMs + j * (travelDuration * 1000 / NUMBERS_PER_GROUP),
           travelDuration: travelDuration
         });
       }
@@ -544,7 +546,7 @@ function drawSPiral(){
 
   // --- Animate numbers ---
   for (let i = 0; i < numbers.length; i++) {
-    let life = (ms - numbers[i].born) / 1000.0;
+    let life = (nowMs - numbers[i].born) / 1000.0;
     if (life < 0) continue;
 
     let travelDuration = numbers[i].travelDuration;
