@@ -248,6 +248,8 @@ function draw() {
   drawNumberPoints(1920/2+200,1080/2 - 250, 300, hour2);
 
   drawBlobAndBubbles()
+
+  drawSpiral()
 }
 
 function onSecondChange() {
@@ -464,6 +466,138 @@ function drawColorBlindCircle(x, y, size, opts = {}) {
       placed++;
     }
   }
+}
+
+let numbers = [];
+
+const NUMBERS_PER_GROUP = 20; // numbers spawned per minute
+
+function drawSpiral(x, y, size) {
+  translate(width * 0.65, height / 2);
+
+  let m = minute;
+  let s = second;
+  let ms = millis();
+
+  // Spawn numbers at the start of each minute
+  if (minuteChanged) {
+
+    let nextMinute = (m + 1) % 60;
+    let displayMinute = (nextMinute === 0) ? '60' : nf(nextMinute, 2);
+
+    // Calculate dynamic travel duration to reach center exactly at next minute
+    let remainingSeconds = 60 - s; // time until next minute
+    let travelDuration = remainingSeconds; // travel time in seconds
+
+    for (let i = 0; i < NUMBERS_PER_GROUP; i++) {
+      numbers.push({
+        value: displayMinute,
+        born: ms + i * (travelDuration * 1000 / NUMBERS_PER_GROUP),
+        travelDuration: travelDuration
+      });
+    }
+
+    // Keep reasonable cap
+    while (numbers.length > NUMBERS_PER_GROUP * 2) {
+      numbers.shift();
+    }
+  }
+
+  // --- Draw orange spiral ---
+  stroke(255, 120, 0);
+  strokeWeight(16);
+  noFill();
+  beginShape();
+
+  let tailStartX = -width / 2.2;
+  let tailStartY = -height / 3;
+  vertex(tailStartX, tailStartY);
+
+  let startAngle = -HALF_PI;
+  let endAngle = startAngle + TWO_PI * 3.5;
+  let maxRadius = width / 4.5;
+
+  for (let a = startAngle; a < endAngle; a += 0.05) {
+    let r;
+    if (a < startAngle + TWO_PI * 1) {
+      r = map(a, startAngle, startAngle + TWO_PI * 1, maxRadius, maxRadius * 0.7);
+    } else {
+      r = map(a, startAngle + TWO_PI * 1, endAngle, maxRadius * 0.7, 0);
+    }
+
+    let wavy = sin(a * 5) * 6;
+    let x = (r + wavy) * cos(a);
+    let y = (r + wavy) * sin(a);
+    vertex(x, y);
+  }
+  endShape();
+  noStroke();
+
+  // --- Animate numbers ---
+  for (let i = 0; i < numbers.length; i++) {
+    let life = (ms - numbers[i].born) / 1000.0;
+    if (life < 0) continue; // wait for staggered start
+
+    let travelDuration = numbers[i].travelDuration;
+    let a_num, r_num;
+    let currentAngleProgress = map(life, 0, travelDuration, startAngle - PI * 1.5, endAngle);
+
+    // Tail phase
+    if (currentAngleProgress < startAngle) {
+      let spiralStartX = maxRadius * cos(startAngle);
+      let spiralStartY = maxRadius * sin(startAngle);
+      let tailProgressX = map(currentAngleProgress, startAngle - PI * 1.5, startAngle, tailStartX, spiralStartX);
+      let tailProgressY = map(currentAngleProgress, startAngle - PI * 1.5, startAngle, tailStartY, spiralStartY);
+      drawSpiralNumber(numbers[i].value, tailProgressX, tailProgressY, 255);
+      continue;
+    }
+
+    a_num = currentAngleProgress;
+
+    if (a_num < startAngle + TWO_PI * 1) {
+      r_num = map(a_num, startAngle, startAngle + TWO_PI * 1, maxRadius, maxRadius * 0.7);
+    } else {
+      r_num = map(a_num, startAngle + TWO_PI * 1, endAngle, maxRadius * 0.7, 0);
+    }
+
+    if (r_num < 0) continue;
+
+    let wavy_num = sin(a_num * 5) * 6;
+    let x = (r_num + wavy_num) * cos(a_num);
+    let y = (r_num + wavy_num) * sin(a_num);
+
+    let alpha = 255;
+    if (r_num < 40) {
+      let fadeProgress = map(r_num, 40, 0, 0, 1);
+      alpha = map(fadeProgress, 0, 1, 255, 0);
+      if (r_num < 5) {
+        x = 0; y = 0;
+      }
+    }
+
+    drawSpiralNumber(numbers[i].value, x, y, alpha);
+  }
+
+  // --- Display CURRENT minute in center ---
+  let currentMinuteDisplay = (m === 0) ? '60' : nf(m, 2);
+  push();
+  fill(255, 90, 0);
+  textSize(84);
+  textStyle(BOLD);
+  text(currentMinuteDisplay, 0, 0);
+  pop();
+}
+
+function drawSpiralNumber(val, x, y, alpha) {
+  push();
+  noStroke();
+  fill(255, 140, 0, alpha * 0.4); // soft orange circle
+  circle(x, y, 50); // circle background
+  textSize(28);
+  fill(255, 90, 0, alpha); // text color
+  textStyle(BOLD);
+  text(val, x, y);
+  pop();
 }
 
 // small helper clamp (since p5 doesn't expose clamp globally in strict mode)
