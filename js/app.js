@@ -250,7 +250,7 @@ function draw() {
 
   drawBlobAndBubbles()
 
-  drawSpiral()
+  drawSpiral(1500, 300, 0.5)
 }
 
 function onSecondChange() {
@@ -473,8 +473,9 @@ let numbers = [];
 
 const NUMBERS_PER_GROUP = 20; // numbers spawned per minute
 
-function drawSpiral(x, y, size) {
-  translate(width * 0.65, height / 2);
+function drawSpiral(x, y, scaleFactor = 1.0) {
+  translate(x, y);
+  scale(scaleFactor)
 
   let ms = millis();
 
@@ -484,8 +485,8 @@ function drawSpiral(x, y, size) {
     let displayMinute = (nextMinute === 0) ? '60' : nf(nextMinute, 2);
 
     // Calculate dynamic travel duration to reach center exactly at next minute
-    let remainingSeconds = 60 - second; // time until next minute
-    let travelDuration = remainingSeconds; // travel time in seconds
+     // time until next minute
+    let travelDuration = 60 - second; // travel time in seconds
 
     for (let i = 0; i < NUMBERS_PER_GROUP; i++) {
       numbers.push({
