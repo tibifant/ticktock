@@ -24,7 +24,7 @@ const SAFE_PAD = 24; // kleiner Sicherheitsrand
 // --- Farben & Stil ---
 const ORANGE = '#FF3A01';
 const MAGENTA = '#FF007B';  // cyberpunkiges Magenta
-const BG = '#000A4A';
+const BG = '#000429';
 // --- Farb-Helfer ---
 function osc01(t, hz = 0.05, phase = 0) {
   // Sinus-Oszillator 0..1 (hz = Schwingungen pro Sekunde; 0.05 ≈ 20 s für hin & zurück)
@@ -137,12 +137,12 @@ class Bubble {
         this.x - this.r * 0.3, this.y - this.r * 0.3, this.r * 0.1,
         this.x, this.y, this.r
       );
-      grad.addColorStop(0, "rgba(255,200,100,0.6)");
-      grad.addColorStop(0.5, "rgba(255,150,0,0.4)");
-      grad.addColorStop(1, "rgba(255,100,0,0.2)");
+      grad.addColorStop(0, "rgba(255,60,0,0.35)");
+      grad.addColorStop(0.5, "rgba(255,106,0,0.53)");
+      grad.addColorStop(1, "rgba(255,89,0,0.48)");
       drawingContext.fillStyle = grad;
       circle(this.x, this.y, this.r * 2);
-      fill(0);
+      fill(255);
       noStroke();
       textAlign(CENTER, CENTER);
       textSize(this.r * 0.85);
@@ -172,7 +172,7 @@ function setup() {
   textAlign(CENTER, CENTER);
   noStroke();
   frameRate(120);
-  blob = new BlobLiquid(width * 0.18, height * 0.82, 360);
+  blob = new BlobLiquid(width * 0.25, height * 0.9, 500);
 }
 
 function updateTime() {
@@ -230,7 +230,7 @@ function debugTimeDisplay() {
 }
 
 function draw() {
-  background(20, 24, 30);
+  background(BG);
 
   updateTime();
 
