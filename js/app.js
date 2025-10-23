@@ -263,8 +263,15 @@ function updateFakeTimeSpeedupHour(fakeHour) {
   const fakeTimeMillis = (millis() - (startupCountdownSeconds * 1000)) * speedupFactor;
 
   hour = fakeHour;
-  minute = floor((fakeTimeMillis / 1000 / 60) % 60);
-  second = floor((fakeTimeMillis / 1000) % 60);
+
+  const newMinute = floor((fakeTimeMillis / 1000 / 60) % 60);
+  const newSecond = floor((fakeTimeMillis / 1000) % 60);
+
+  minuteChanged = newMinute !== minute;
+  secondChanged = newSecond !== second;
+
+  minute = newMinute;
+  second = newSecond;
   millisecond = fakeTimeMillis % 1000;
 
   updateTimePercentages()
