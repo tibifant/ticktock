@@ -193,19 +193,16 @@ function updateTime() {
   if (newSecond !== second) {
     second = newSecond;
     secondChanged = true;
-    onSecondChange();
   }
 
   if (newMinute !== minute) {
     minute = newMinute;
     minuteChanged = true;
-    onMinuteChange();
   }
 
   if (newHour !== hour) {
     hour = newHour;
     hourChanged = true;
-    onHourChange();
   }
 
   const ms = now.getMilliseconds();
@@ -219,18 +216,6 @@ function updateTime() {
 
   // fraction of the current second: 0 <= secondPercentage < 1
   secondPercentage = ms / 1000;
-}
-
-function debugTimeDisplay() {
-  // display for debugging/verification
-  fill(255, 220);
-  textSize(min(width, height) * 0.08);
-  text(nf(hour, 2) + ':' + nf(minute, 2) + ':' + nf(second, 2), width / 2, height / 2 - 30);
-
-  textSize(18);
-  text('hourPercentage: ' + hourPercentage.toFixed(8), width / 2, height / 2 + 20);
-  text('minutePercentage: ' + minutePercentage.toFixed(8), width / 2, height / 2 + 50);
-  text('secondPercentage: ' + secondPercentage.toFixed(8), width / 2, height / 2 + 80);
 }
 
 function draw() {
@@ -259,18 +244,6 @@ function draw() {
   drawSpiral(spiralPosition.x, spiralPosition.y, 0.5)
 }
 
-function onSecondChange() {
-  // DEBUG background(255,0,0)
-}
-
-function onMinuteChange() {
-  // DEBUG background(0,255,0)
-}
-
-function onHourChange() {
-  // DEBUG background(0,0,255)
-}
-
 function drawBlobAndBubbles() {
   blob.draw(secondPercentage)
 
@@ -289,44 +262,6 @@ function drawBlobAndBubbles() {
     b.show();
     if (b.done) bubbles.splice(i, 1);
   }
-}
-
-function debugFontDisplay(font) {
-  const loaded = !!font;
-  let fontName =  "Unknown Font";
-
-  console.log(Object.keys(font))
-
-  if (font && font.font && font.font.names && font.font.names.fullName && font.font.names.fullName.en) {
-    fontName = font.font.names.fullName.en;
-  }
-
-  const status = loaded ? 'Font loaded: ' +  fontName: 'Font NOT loaded';
-console.log(font)
-
-
-  push();
-  // translucent panel for readability
-  noStroke();
-  fill(0, 0, 0, 180);
-  rect(12, 12, 420, 92, 6);
-
-  // use the loaded font if available
-  if (loaded) {
-    textFont(font);
-  } else {
-    textFont(); // fallback to default
-  }
-
-  textAlign(LEFT, TOP);
-  fill(255);
-  textSize(20);
-  text(status, 24, 20);
-
-  // larger sample glyphs to visually verify
-  textSize(48);
-  text('0123456789 :', 24, 48);
-  pop();
 }
 
 function drawNumberPoints(x, y, size, numberStr, opts = {}) {
