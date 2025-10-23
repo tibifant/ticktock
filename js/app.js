@@ -18,9 +18,6 @@ let hourFont;
 let _cachedPoints = null;
 let _cacheKey = '';
 
-let blob;
-let bubbles = [];
-
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const CENTER_X = WIDTH / 2;
@@ -28,159 +25,33 @@ const CENTER_Y = HEIGHT / 2;
 
 const secondsPerHour = 60 * 60;
 
-const SAFE_PAD = 24; // kleiner Sicherheitsrand
+let bubbleSpawnX = 0;
+let bubbleSpawnY = 0;
+
+let bubbleImg1 , bubbleImg2, bubbleImg3;
+let bubbles = [];
+let total = 1;
+let lastSpawnedSecondIndex = -1; // bleibt
+let particles = [];
+
+function preload() {
+  bubbleImg1 = loadImage('img/final1.png');
+  bubbleImg2 = loadImage('img/final2.png');
+  bubbleImg3 = loadImage('img/final3.png');
+  hourFont = loadFont('fonts/Zain-Regular.ttf');
+}
+
+
 // --- Farben & Stil ---
 const ORANGE = '#FF3A01';
 const MAGENTA = '#FF007B';  // cyberpunkiges Magenta
 const BG = '#000429';
-// --- Farb-Helfer ---
-function osc01(t, hz = 0.05, phase = 0) {
-  // Sinus-Oszillator 0..1 (hz = Schwingungen pro Sekunde; 0.05 ≈ 20 s für hin & zurück)
-  return (sin(TAU * hz * t + phase) + 1) * 0.5;
-}
-function rgbaFromP5Color(c, a = 1.0) {
-  return rgba(red(c),green(c),blue(c),a);
-}
-function mixColor01(u) {
-  // Interpoliert zwischen ORANGE und MAGENTA
-  const c1 = color(ORANGE);
-  const c2 = color(MAGENTA);
-  return lerpColor(c1, c2, constrain(u, 0, 1));
-}
-function lighten(c, amt = 0.35) {
-  // mischt Richtung Weiß
-  return lerpColor(c, color(255), amt);
-}
-function darken(c, amt = 0.35) {
-  // mischt Richtung Schwarz
-  return lerpColor(c, color(0), amt);
-}
-
-class BlobLiquid {
-  constructor(cx, cy, baseR) {
-    this.cx = cx;
-    this.cy = cy;
-    this.baseR = baseR;
-    this.noiseScale = 0.8;
-    this.jitter = 100;
-    this.points = 200;
-  }
-  edgeAtAngle(a, t) {
-    const n = noise(
-      cos(a) * this.noiseScale + 10 + t * 0.15,
-      sin(a) * this.noiseScale + 20 + t * 0.15
-    );
-    const r = this.baseR + map(n, 0, 1, -this.jitter, this.jitter);
-    return createVector(this.cx + cos(a) * r, this.cy + sin(a) * r);
-  }
-  draw(t) {
-    noStroke();
-    fill(ORANGE);
-    beginShape();
-    for (let i = 0; i < this.points; i++) {
-      const a = map(i, 0, this.points, PI * 0.75, TAU + PI * 0.15);
-      const p = this.edgeAtAngle(a, t);
-      vertex(p.x - 100, p.y + 200);
-    }
-    vertex(-100, HEIGHT);
-    vertex(0, 0.9 * HEIGHT);
-    endShape(CLOSE);
-  }
-  spawnPoint(t) {
-    const a = random(PI * 1.1, PI * 1.45);
-    const edge = this.edgeAtAngle(a, t);
-    const inward = p5.Vector.sub(createVector(this.cx, this.cy), edge).setMag(24);
-    edge.add(inward);
-    return edge;
-  }
-}
-// --- BLASENKLASSE ---
-class Bubble {
-  constructor(x, y, r, label) {
-    this.x = x;
-    this.y = y;
-    this.r = r;
-    this.label = label;
-    this.popping = false;
-    this.popProgress = 0;
-    this.done = false;
-    this.particles = [];
-// etwas schnellerer Auftrieb mit leichter Varianz
-    this.vy = random(-0.8, -1.8);
-    this.vx = random(-0.1, 0.3);
-  }
-  startPop() {
-    if (this.popping) return;
-    this.popping = true;
-    for (let i = 0; i < 18; i++) {
-      this.particles.push({
-        x: this.x,
-        y: this.y,
-        vx: cos(random(TWO_PI)) * random(1, 3),
-        vy: sin(random(TWO_PI)) * random(1, 3),
-        alpha: 255,
-        size: random(3, 6)
-      });
-    }
-  }
-  update() {
-    if (!this.popping) {
-      this.x += this.vx;
-      this.y += this.vy;  // schnellerer Aufstieg
-    } else {
-      this.popProgress += 0.05;
-      if (this.popProgress > 1) this.done = true;
-    }
-// Partikel updaten
-    for (let p of this.particles) {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.alpha -= 4;
-    }
-    this.particles = this.particles.filter(p => p.alpha > 0);
-  }
-  show() {
-    if (!this.popping) {
-      let grad = drawingContext.createRadialGradient(
-        this.x - this.r * 0.3, this.y - this.r * 0.3, this.r * 0.1,
-        this.x, this.y, this.r
-      );
-      grad.addColorStop(0, "rgba(255,60,0,0.35)");
-      grad.addColorStop(0.5, "rgba(255,106,0,0.53)");
-      grad.addColorStop(1, "rgba(255,89,0,0.48)");
-      drawingContext.fillStyle = grad;
-      circle(this.x, this.y, this.r * 2);
-      fill(255);
-      noStroke();
-      textAlign(CENTER, CENTER);
-      textSize(this.r * 0.85);
-      text(this.label, this.x, this.y + 1);
-    } else {
-      let scale = 1 + this.popProgress * 0.5;
-      let fade = 1 - this.popProgress;
-      fill(255, 150, 0, 200 * fade);
-      noStroke();
-      circle(this.x, this.y, this.r * 2 * scale);
-    }
-
-    for (let p of this.particles) {
-      fill(255, 160, 0, p.alpha);
-      noStroke();
-      circle(p.x, p.y, p.size);
-    }
-  }
-}
-
-function preload() {
-  hourFont = loadFont('fonts/Zain-Regular.ttf');
-}
 
 function setup() {
   createCanvas(1920, 1080);
   textAlign(CENTER, CENTER);
   noStroke();
   frameRate(120);
-  blob = new BlobLiquid(width * 0.25, height * 0.9, 500);
 }
 
 function updateTime() {
@@ -294,36 +165,81 @@ function draw() {
   fill(255,0,0) // Has to be reset because colors are shifted inside the function
   drawColorBlindCircle(eye2Position.x, eye2Position.y, 400)
 
+  // setzt bubbleSpawnX / bubbleSpawnY
+  drawWavyBlob(WIDTH*0.1, HEIGHT*1.3, 800, 10, 0.75, 0.01/1000);
+
+  // globaler Sekundenindex 0..3599
+  const secondIndex = Math.floor(totalMillisecondsWithinHour / 1000);
+
+  // exakt 1 Bubble pro Sekunde am Spawnpunkt mit aktueller Sekundenzahl
+  if (secondIndex !== lastSpawnedSecondIndex) {
+    bubbles.push(new Bubble(bubbleSpawnX, bubbleSpawnY, second, secondIndex));
+    lastSpawnedSecondIndex = secondIndex;
+  }
+
+  // Bubbles: erst updaten (prüft exakt auf Sekundenwechsel), dann zeichnen
+  for (let b of bubbles) {
+    b.update(secondIndex);
+    b.draw();
+  }
+  // tote Bubbles entfernen
+  bubbles = bubbles.filter(b => !b.isDead);
+
+  // Partikel updaten/zeichnen
+  for (let p of particles) {
+    p.update();
+    p.draw();
+  }
+  particles = particles.filter(p => !p.dead);
+
   fill(255)
   drawNumberPoints(eye1Position.x, eye1Position.y, 300, hour1);
   drawNumberPoints(eye2Position.x, eye2Position.y, 300, hour2);
 
-  drawBlobAndBubbles()
-
   drawSpiral(spiralPosition.x, spiralPosition.y, 0.5)
-
-  debugTimeDisplay(); // TODO - Remove this so the debug time display is not shown in the final render
 }
 
-function drawBlobAndBubbles() {
-  blob.draw(secondPercentage)
+/**
+ * Draws a circular wavy blob using Perlin noise.
+ *
+ * @param {number} xPosition - X position of blob center
+ * @param {number} yPosition - Y position of blob center
+ * @param {number} radius - Base radius of blob
+ * @param {number} waveAmp - How strong the waviness is
+ * @param {number} frequency -
+ * @param {number} timeScale -
+ */
+function drawWavyBlob(xPosition, yPosition, radius = 200, waveAmp = 30, frequency = 0.5, timeScale = 0.02) {
+  push()
+  translate(xPosition, yPosition)
 
-  if (secondChanged) {
-    if (bubbles.length > 0) {
-      bubbles[bubbles.length - 1].startPop();
+  noiseSeed(9)
+
+  beginShape();
+
+  for (let a = 0; a < TWO_PI; a += 0.05) {
+    // Use Perlin noise to offset radius
+    let xoff = map(cos(a), -1, 1, 0, 2);
+    let yoff = map(sin(a), -1, 1, 0, 2);
+    let r = radius + map(noise(xoff * frequency + (totalMillisecondsWithinHour * timeScale), yoff * frequency + (totalMillisecondsWithinHour * timeScale), totalMillisecondsWithinHour*timeScale), 0, 1, -25, 25)*waveAmp;
+
+    let x = r * cos(a);
+    let y = r * sin(a);
+    vertex(x, y);
+
+
+    const randomValue = (((totalMillisecondsWithinHour*20)*500)%79)/111
+
+    if (a < 4.9 + randomValue) {
+      bubbleSpawnX = x + xPosition;
+      bubbleSpawnY = y + yPosition;
     }
-    const p = blob.spawnPoint(secondPercentage);
-    const r = random(40, 60);
-    bubbles.push(new Bubble(p.x, p.y, r, nf(second, 2)));
   }
+  endShape(CLOSE);
 
-  for (let i = bubbles.length - 1; i >= 0; i--) {
-    const b = bubbles[i];
-    b.update();
-    b.show();
-    if (b.done) bubbles.splice(i, 1);
-  }
+  pop()
 }
+
 
 function drawNumberPoints(x, y, size, numberStr, opts = {}) {
   x = x-(size/8)
@@ -619,4 +535,84 @@ function debugTimeDisplay() {
   text('hourPercentage: ' + hourPercentage.toFixed(8), width / 2, height / 2 + 20);
   text('minutePercentage: ' + minutePercentage.toFixed(8), width / 2, height / 2 + 50);
   text('secondPercentage: ' + secondPercentage.toFixed(8), width / 2, height / 2 + 80);
+}
+
+class Droplet {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    const a = random(TWO_PI);
+    const s = random(2, 7);     // Abfluggeschwindigkeit
+    this.vx = cos(a) * s;
+    this.vy = sin(a) * s - random(0, 1); // leichter „Splash“ nach außen/oben
+    this.r = random(2, 5);      // Tropfengröße
+    this.life = 220;            // Lebensdauer in ms
+    this.birth = millis();
+  }
+  update() {
+    // einfache Physik
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vy += 0.15; // leichte „Schwerkraft“
+  }
+  draw() {
+    fill(255);        // keine Transparenz/kein Fade gefordert
+    noStroke();
+    circle(this.x, this.y, this.r);
+  }
+  get dead() {
+    return (millis() - this.birth) > this.life;
+  }
+}
+
+class Bubble {
+  constructor(x, y, secondValue, spawnSecondIndex) {
+    this.d = random(50, 200);
+    this.x = x;
+    this.y = y-100;
+    this.speed = random(1, 4);
+    this.currentImage = random([bubbleImg1, bubbleImg2, bubbleImg3]);
+    this.secondValue = secondValue;           // angezeigte Sekunde
+    this.spawnSecondIndex = spawnSecondIndex; // 0..3599 beim Spawn
+    this.isDead = false;
+    this.popped = false;
+  }
+
+  // currentSecondIndex = globaler Sekundenindex 0..3599 aus draw()
+  update(currentSecondIndex) {
+    // exakt beim Übergang auf die nächste Sekunde platzen:
+    if (!this.popped && currentSecondIndex !== this.spawnSecondIndex) {
+      this.pop();
+    }
+    if (this.isDead) return;
+
+    // normales Aufsteigen bis zum Platzen
+    this.y -= this.speed;
+  }
+
+  draw() {
+    if (this.isDead) return;
+    image(this.currentImage, this.x, this.y, this.d, this.d);
+
+    // Sekundenzahl mittig
+    fill(255);
+    textAlign(CENTER, CENTER);
+    textSize(this.d / 3);
+    text(this.secondValue, this.x + this.d / 2, this.y + this.d / 2);
+  }
+
+  pop() {
+    this.popped = true;
+
+    // Splash-Tropfen erzeugen (ohne die Bubble noch zu zeigen)
+    const cx = this.x + this.d / 2;
+    const cy = this.y + this.d / 2;
+    const n = floor(random(10, 18));
+    for (let i = 0; i < n; i++) {
+      particles.push(new Droplet(cx, cy));
+    }
+
+    // Bubble verschwindet sofort
+    this.isDead = true;
+  }
 }
