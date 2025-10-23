@@ -235,25 +235,28 @@ function debugTimeDisplay() {
 
 function draw() {
   background(BG);
-
   updateTime();
 
-  debugTimeDisplay()
+  let spiralPosition = {x: WIDTH * 0.8, y: HEIGHT * 0.3}
+  let eye1Position = {x: CENTER_X - 250, y: CENTER_Y};
+  let eye2Position = {x: CENTER_X + 250, y: CENTER_Y};
 
   const hourString = nf(hour, 2)
   const hour1 = hourString.charAt(0);
   const hour2 = hourString.charAt(1);
 
   fill(255,0,0)
-  drawColorBlindCircle(1920/2-200, 1080/2 - 250, 400)
+  drawColorBlindCircle(eye1Position.x, eye1Position.y, 400)
+  fill(255,0,0) // Has to be reset because colors are shifted inside the function
+  drawColorBlindCircle(eye2Position.x, eye2Position.y, 400)
 
   fill(255)
-  drawNumberPoints(1920/2-200,1080/2 - 250, 300, hour1);
-  drawNumberPoints(1920/2+200,1080/2 - 250, 300, hour2);
+  drawNumberPoints(eye1Position.x, eye1Position.y, 300, hour1);
+  drawNumberPoints(eye2Position.x, eye2Position.y, 300, hour2);
 
   drawBlobAndBubbles()
 
-  drawSpiral(1500, 300, 0.5)
+  drawSpiral(spiralPosition.x, spiralPosition.y, 0.5)
 }
 
 function onSecondChange() {
