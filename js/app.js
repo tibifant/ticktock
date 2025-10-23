@@ -294,6 +294,8 @@ function draw() {
   drawBlobAndBubbles()
 
   drawSpiral(spiralPosition.x, spiralPosition.y, 0.5)
+
+  debugTimeDisplay(); // TODO - Remove this so the debug time display is not shown in the final render
 }
 
 function drawBlobAndBubbles() {
@@ -470,7 +472,7 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
   translate(x, y);
   scale(scaleFactor)
 
-  let ms = millis();
+  let ms = totalMillisecondsWithinHour;
 
   // Spawn numbers at the start of each minute
   if (minuteChanged) {
@@ -578,6 +580,9 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
   textStyle(BOLD);
   text(currentMinuteDisplay, 0, 0);
   pop();
+
+  scale(1/scaleFactor);
+  translate(-x, -y);
 }
 
 function drawSpiralNumber(val, x, y, alpha) {
@@ -597,3 +602,14 @@ function clamp(v, a, b) {
   return max(a, min(b, v));
 }
 
+function debugTimeDisplay() {
+  // display for debugging/verification
+  fill(255, 220);
+  textSize(min(width, height) * 0.08);
+  text(nf(hour, 2) + ':' + nf(minute, 2) + ':' + nf(second, 2), width / 2, height / 2 - 30);
+
+  textSize(18);
+  text('hourPercentage: ' + hourPercentage.toFixed(8), width / 2, height / 2 + 20);
+  text('minutePercentage: ' + minutePercentage.toFixed(8), width / 2, height / 2 + 50);
+  text('secondPercentage: ' + secondPercentage.toFixed(8), width / 2, height / 2 + 80);
+}
