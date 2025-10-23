@@ -18,8 +18,11 @@ let _cacheKey = '';
 let blob;
 let bubbles = [];
 
-const W = 1920;
-const H = 1080;
+const WIDTH = 1920;
+const HEIGHT = 1080;
+const CENTER_X = WIDTH / 2;
+const CENTER_Y = HEIGHT / 2;
+
 const SAFE_PAD = 24; // kleiner Sicherheitsrand
 // --- Farben & Stil ---
 const ORANGE = '#FF3A01';
@@ -74,8 +77,8 @@ class BlobLiquid {
       const p = this.edgeAtAngle(a, t);
       vertex(p.x - 100, p.y + 200);
     }
-    vertex(-100, H);
-    vertex(0, 0.9 * H);
+    vertex(-100, HEIGHT);
+    vertex(0, 0.9 * HEIGHT);
     endShape(CLOSE);
   }
   spawnPoint(t) {
@@ -508,8 +511,8 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
   noFill();
   beginShape();
 
-  let tailStartX = -width / 2.2;
-  let tailStartY = -height / 3;
+  let tailStartX = -x / scaleFactor;
+  let tailStartY = y - (600 * scaleFactor);
   vertex(tailStartX, tailStartY);
 
   let startAngle = -HALF_PI;
