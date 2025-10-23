@@ -5,6 +5,9 @@ let secondPercentage = 0;
 let hour = 0;
 let minute = 0;
 let second = 0;
+let millisecond = 0;
+
+let totalMillisecondsWithinHour = 0;
 
 let hourChanged = false;
 let minuteChanged = false;
@@ -22,6 +25,8 @@ const WIDTH = 1920;
 const HEIGHT = 1080;
 const CENTER_X = WIDTH / 2;
 const CENTER_Y = HEIGHT / 2;
+
+const secondsPerHour = 60 * 60;
 
 const SAFE_PAD = 24; // kleiner Sicherheitsrand
 // --- Farben & Stil ---
@@ -205,22 +210,69 @@ function updateTime() {
     hourChanged = true;
   }
 
-  const ms = now.getMilliseconds();
-  millisecond = ms;
+  millisecond = now.getMilliseconds();
 
+  updateTimePercentages()
+}
+
+function updateTimePercentages() {
   // fraction of the current hour: 0 <= hourPercentage < 1
-  hourPercentage = (minute * 60 + second + ms / 1000) / 3600;
+  hourPercentage = (minute * 60 + second + millisecond / 1000) / 3600;
 
   // fraction of the current minute: 0 <= minutePercentage < 1
-  minutePercentage = (second + ms / 1000) / 60;
+  minutePercentage = (second + millisecond / 1000) / 60;
 
   // fraction of the current second: 0 <= secondPercentage < 1
-  secondPercentage = ms / 1000;
+  secondPercentage = millisecond / 1000;
+
+  totalMillisecondsWithinHour = hourPercentage * secondsPerHour * 1000;
+}
+
+function updateFakeTimeSpeedupHour(fakeHour) {
+  const startupCountdownSeconds = 10; // How long the sketch waits before starting, so you can start recording
+  const totalRuntimeSeconds = 3 * 60; // 3 Minute for full hour cycle
+  const totalRuntimeMillis = totalRuntimeSeconds * 1000;
+  const speedupFactor = secondsPerHour / totalRuntimeSeconds;
+
+  hour = fakeHour
+
+  // During startup countdown, freeze time
+  if (millis() / 1000 < startupCountdownSeconds) {
+    minute = 0
+    second = 0
+    millisecond = 0;
+
+    updateTimePercentages()
+
+    return;
+  }
+
+  if (millis() - (startupCountdownSeconds * 1000) > totalRuntimeMillis) {
+    hour = fakeHour + 1;
+    minute = 0;
+    second = 0;
+    millisecond = 0;
+
+    updateTimePercentages()
+
+    return;
+  }
+
+  // Clock started, calculate fake speedup time
+
+  const fakeTimeMillis = (millis() - (startupCountdownSeconds * 1000)) * speedupFactor;
+
+  hour = fakeHour;
+  minute = floor((fakeTimeMillis / 1000 / 60) % 60);
+  second = floor((fakeTimeMillis / 1000) % 60);
+  millisecond = fakeTimeMillis % 1000;
+
+  updateTimePercentages()
 }
 
 function draw() {
   background(BG);
-  updateTime();
+  updateFakeTimeSpeedupHour(3);
 
   let spiralPosition = {x: WIDTH * 0.8, y: HEIGHT * 0.3}
   let eye1Position = {x: CENTER_X - 250, y: CENTER_Y};
