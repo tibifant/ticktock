@@ -5,7 +5,9 @@ let secondPercentage = 0;
 let hour = 0;
 let minute = 0;
 let second = 0;
-let miliseconds = 0;
+let millisecond = 0;
+
+let totalMillisecondsWithinHour = 0;
 
 let hourChanged = false;
 let minuteChanged = false;
@@ -19,16 +21,13 @@ let _cacheKey = '';
 let blob;
 let bubbles = [];
 
-let numbers = [];
-let lastSpawnTime = 0;
+const WIDTH = 1920;
+const HEIGHT = 1080;
+const CENTER_X = WIDTH / 2;
+const CENTER_Y = HEIGHT / 2;
 
-const NUMBERS_PER_GROUP = 20;
-const FUTURE_MINUTES = 5;       // only show 5 upcoming minutes
-const TRAVEL_TIME_PER_MINUTE = 60; // seconds each minute travels
-const SPAWN_INTERVAL = 60 * 1000;  // spawn new set once per minute
+const secondsPerHour = 60 * 60;
 
-const W = 1920;
-const H = 1080;
 const SAFE_PAD = 24; // kleiner Sicherheitsrand
 // --- Farben & Stil ---
 const ORANGE = '#FF3A01';
@@ -83,8 +82,8 @@ class BlobLiquid {
       const p = this.edgeAtAngle(a, t);
       vertex(p.x - 100, p.y + 200);
     }
-    vertex(-100, H);
-    vertex(0, 0.9 * H);
+    vertex(-100, HEIGHT);
+    vertex(0, 0.9 * HEIGHT);
     endShape(CLOSE);
   }
   spawnPoint(t) {
@@ -199,79 +198,111 @@ function updateTime() {
   if (newSecond !== second) {
     second = newSecond;
     secondChanged = true;
-    onSecondChange();
   }
 
   if (newMinute !== minute) {
     minute = newMinute;
     minuteChanged = true;
-    onMinuteChange();
   }
 
   if (newHour !== hour) {
     hour = newHour;
     hourChanged = true;
-    onHourChange();
   }
 
-  const ms = now.getMilliseconds();
-  miliseconds = ms;
+  millisecond = now.getMilliseconds();
 
-  // fraction of the current hour: 0 <= hourPercentage < 1
-  hourPercentage = (minute * 60 + second + ms / 1000) / 3600;
-
-  // fraction of the current minute: 0 <= minutePercentage < 1
-  minutePercentage = (second + ms / 1000) / 60;
-
-  // fraction of the current second: 0 <= secondPercentage < 1
-  secondPercentage = ms / 1000;
+  updateTimePercentages()
 }
 
-function debugTimeDisplay() {
-  // display for debugging/verification
-  fill(255, 220);
-  textSize(min(width, height) * 0.08);
-  text(nf(hour, 2) + ':' + nf(minute, 2) + ':' + nf(second, 2), width / 2, height / 2 - 30);
+function updateTimePercentages() {
+  // fraction of the current hour: 0 <= hourPercentage < 1
+  hourPercentage = (minute * 60 + second + millisecond / 1000) / 3600;
 
-  textSize(18);
-  text('hourPercentage: ' + hourPercentage.toFixed(8), width / 2, height / 2 + 20);
-  text('minutePercentage: ' + minutePercentage.toFixed(8), width / 2, height / 2 + 50);
-  text('secondPercentage: ' + secondPercentage.toFixed(8), width / 2, height / 2 + 80);
+  // fraction of the current minute: 0 <= minutePercentage < 1
+  minutePercentage = (second + millisecond / 1000) / 60;
+
+  // fraction of the current second: 0 <= secondPercentage < 1
+  secondPercentage = millisecond / 1000;
+
+  totalMillisecondsWithinHour = hourPercentage * secondsPerHour * 1000;
+}
+
+function updateFakeTimeSpeedupHour(fakeHour) {
+  const startupCountdownSeconds = 10; // How long the sketch waits before starting, so you can start recording
+  const totalRuntimeSeconds = 3 * 60; // 3 Minute for full hour cycle
+  const totalRuntimeMillis = totalRuntimeSeconds * 1000;
+  const speedupFactor = secondsPerHour / totalRuntimeSeconds;
+
+  hour = fakeHour
+
+  // During startup countdown, freeze time
+  if (millis() / 1000 < startupCountdownSeconds) {
+    minute = 0
+    second = 0
+    millisecond = 0;
+
+    updateTimePercentages()
+
+    return;
+  }
+
+  if (millis() - (startupCountdownSeconds * 1000) > totalRuntimeMillis) {
+    hour = fakeHour + 1;
+    minute = 0;
+    second = 0;
+    millisecond = 0;
+
+    updateTimePercentages()
+
+    return;
+  }
+
+  // Clock started, calculate fake speedup time
+
+  const fakeTimeMillis = (millis() - (startupCountdownSeconds * 1000)) * speedupFactor;
+
+  hour = fakeHour;
+
+  const newMinute = floor((fakeTimeMillis / 1000 / 60) % 60);
+  const newSecond = floor((fakeTimeMillis / 1000) % 60);
+
+  minuteChanged = newMinute !== minute;
+  secondChanged = newSecond !== second;
+
+  minute = newMinute;
+  second = newSecond;
+  millisecond = fakeTimeMillis % 1000;
+
+  updateTimePercentages()
 }
 
 function draw() {
   background(BG);
+  updateFakeTimeSpeedupHour(3);
 
-  updateTime();
-
-  debugTimeDisplay()
+  let spiralPosition = {x: WIDTH * 0.8, y: HEIGHT * 0.3}
+  let eye1Position = {x: CENTER_X - 250, y: CENTER_Y};
+  let eye2Position = {x: CENTER_X + 250, y: CENTER_Y};
 
   const hourString = nf(hour, 2)
   const hour1 = hourString.charAt(0);
   const hour2 = hourString.charAt(1);
 
   fill(255,0,0)
-  drawColorBlindCircle(1920/2-200, 1080/2 - 250, 400)
+  drawColorBlindCircle(eye1Position.x, eye1Position.y, 400)
+  fill(255,0,0) // Has to be reset because colors are shifted inside the function
+  drawColorBlindCircle(eye2Position.x, eye2Position.y, 400)
 
   fill(255)
-  drawNumberPoints(1920/2-200,1080/2 - 250, 300, hour1);
-  drawNumberPoints(1920/2+200,1080/2 - 250, 300, hour2);
+  drawNumberPoints(eye1Position.x, eye1Position.y, 300, hour1);
+  drawNumberPoints(eye2Position.x, eye2Position.y, 300, hour2);
 
   drawBlobAndBubbles()
 
-  drawSPiral()
-}
+  drawSpiral(spiralPosition.x, spiralPosition.y, 0.5)
 
-function onSecondChange() {
-  background(255,0,0)
-}
-
-function onMinuteChange() {
-  background(0,255,0)
-}
-
-function onHourChange() {
-  background(0,0,255)
+  debugTimeDisplay(); // TODO - Remove this so the debug time display is not shown in the final render
 }
 
 function drawBlobAndBubbles() {
@@ -292,44 +323,6 @@ function drawBlobAndBubbles() {
     b.show();
     if (b.done) bubbles.splice(i, 1);
   }
-}
-
-function debugFontDisplay(font) {
-  const loaded = !!font;
-  let fontName =  "Unknown Font";
-
-  console.log(Object.keys(font))
-
-  if (font && font.font && font.font.names && font.font.names.fullName && font.font.names.fullName.en) {
-    fontName = font.font.names.fullName.en;
-  }
-
-  const status = loaded ? 'Font loaded: ' +  fontName: 'Font NOT loaded';
-console.log(font)
-
-
-  push();
-  // translucent panel for readability
-  noStroke();
-  fill(0, 0, 0, 180);
-  rect(12, 12, 420, 92, 6);
-
-  // use the loaded font if available
-  if (loaded) {
-    textFont(font);
-  } else {
-    textFont(); // fallback to default
-  }
-
-  textAlign(LEFT, TOP);
-  fill(255);
-  textSize(20);
-  text(status, 24, 20);
-
-  // larger sample glyphs to visually verify
-  textSize(48);
-  text('0123456789 :', 24, 48);
-  pop();
 }
 
 function drawNumberPoints(x, y, size, numberStr, opts = {}) {
@@ -478,62 +471,59 @@ function drawColorBlindCircle(x, y, size, opts = {}) {
   }
 }
 
-// small helper clamp (since p5 doesn't expose clamp globally in strict mode)
-function clamp(v, a, b) {
-  return max(a, min(b, v));
-}
+let numbers = [];
 
-function drawSPiral(){
-  const nowMs = Date.now();
-  translate(width * 0.80, height / 2);
+const NUMBERS_PER_GROUP = 20; // numbers spawned per minute
 
-  let m = minute;
-  let s = second;
+function drawSpiral(x, y, scaleFactor = 1.0) {
+  translate(x, y);
+  scale(scaleFactor)
 
-  // Spawn only if a full minute passed since last
+  let ms = totalMillisecondsWithinHour;
 
-  //it has to be with ms
+  // Spawn numbers at the start of each minute
   if (minuteChanged) {
+    let nextMinute = (minute + 1) % 60;
+    let displayMinute = (nextMinute === 0) ? '60' : nf(nextMinute, 2);
 
-    // Generate next FUTURE_MINUTES sequence without clearing old ones
-    for (let i = 0; i < FUTURE_MINUTES; i++) {
-      let futureMinute = (m + i + 1) % 60;
-      if (futureMinute === 0) futureMinute = 60;
+    // Calculate dynamic travel duration to reach center exactly at next minute
+     // time until next minute
+    let travelDuration = 60 - second; // travel time in seconds
 
-      let displayMinute = nf(futureMinute, 2);
-      let travelDuration = TRAVEL_TIME_PER_MINUTE * (i + 1);
+    for (let i = 0; i < NUMBERS_PER_GROUP; i++) {
+      numbers.push({
+        value: displayMinute,
+        born: ms + i * (travelDuration * 1000 / NUMBERS_PER_GROUP),
+        travelDuration: travelDuration
+      });
+    }
 
-      for (let j = 0; j < NUMBERS_PER_GROUP; j++) {
-        numbers.push({
-          value: displayMinute,
-          born: nowMs + j * (travelDuration * 1000 / NUMBERS_PER_GROUP),
-          travelDuration: travelDuration
-        });
-      }
+    // Keep reasonable cap
+    while (numbers.length > NUMBERS_PER_GROUP * 2) {
+      numbers.shift();
     }
   }
 
-   // --- Spiral path ---
+  // --- Draw orange spiral ---
   stroke(255, 120, 0);
   strokeWeight(16);
   noFill();
   beginShape();
 
-  let tailStartX = -width / 6;
-  let tailStartY = -height / 4.2;
+  let tailStartX = -x / scaleFactor;
+  let tailStartY = y - (600 * scaleFactor);
   vertex(tailStartX, tailStartY);
 
   let startAngle = -HALF_PI;
   let endAngle = startAngle + TWO_PI * 3.5;
-  let maxRadius = width / 8;
-  let circleRadius = 45;
+  let maxRadius = width / 4.5;
 
   for (let a = startAngle; a < endAngle; a += 0.05) {
     let r;
     if (a < startAngle + TWO_PI * 1) {
       r = map(a, startAngle, startAngle + TWO_PI * 1, maxRadius, maxRadius * 0.7);
     } else {
-      r = map(a, startAngle + TWO_PI * 1, endAngle, maxRadius * 0.7, circleRadius);
+      r = map(a, startAngle + TWO_PI * 1, endAngle, maxRadius * 0.7, 0);
     }
 
     let wavy = sin(a * 5) * 6;
@@ -546,16 +536,14 @@ function drawSPiral(){
 
   // --- Animate numbers ---
   for (let i = 0; i < numbers.length; i++) {
-    let life = (nowMs - numbers[i].born) / 1000.0;
-    if (life < 0) continue;
+    let life = (ms - numbers[i].born) / 1000.0;
+    if (life < 0) continue; // wait for staggered start
 
     let travelDuration = numbers[i].travelDuration;
-    if (life > travelDuration) continue; // finished traveling → fade out naturally
-
-    let a_num;
-    let r_num;
+    let a_num, r_num;
     let currentAngleProgress = map(life, 0, travelDuration, startAngle - PI * 1.5, endAngle);
 
+    // Tail phase
     if (currentAngleProgress < startAngle) {
       let spiralStartX = maxRadius * cos(startAngle);
       let spiralStartY = maxRadius * sin(startAngle);
@@ -566,60 +554,69 @@ function drawSPiral(){
     }
 
     a_num = currentAngleProgress;
+
     if (a_num < startAngle + TWO_PI * 1) {
       r_num = map(a_num, startAngle, startAngle + TWO_PI * 1, maxRadius, maxRadius * 0.7);
     } else {
-      r_num = map(a_num, startAngle + TWO_PI * 1, endAngle, maxRadius * 0.7, circleRadius);
+      r_num = map(a_num, startAngle + TWO_PI * 1, endAngle, maxRadius * 0.7, 0);
     }
+
+    if (r_num < 0) continue;
 
     let wavy_num = sin(a_num * 5) * 6;
     let x = (r_num + wavy_num) * cos(a_num);
     let y = (r_num + wavy_num) * sin(a_num);
 
     let alpha = 255;
-    if (r_num < circleRadius + 10) {
-      let fadeProgress = map(r_num, circleRadius + 10, circleRadius, 0, 1);
+    if (r_num < 40) {
+      let fadeProgress = map(r_num, 40, 0, 0, 1);
       alpha = map(fadeProgress, 0, 1, 255, 0);
-      if (r_num < circleRadius) {
-        x = 0;
-        y = 0;
+      if (r_num < 5) {
+        x = 0; y = 0;
       }
     }
 
     drawSpiralNumber(numbers[i].value, x, y, alpha);
   }
 
-  // --- Center circle ---
+  // --- Display CURRENT minute in center ---
+  let currentMinuteDisplay = (minute === 0) ? '60' : nf(minute, 2);
   push();
-  noStroke();
-  fill(255, 240, 220);
-  circle(0, 0, circleRadius * 2);
-  drawingContext.shadowBlur = 25;
-  drawingContext.shadowColor = 'rgba(255,150,80,0.5)';
   fill(255, 90, 0);
-  textSize(65);
+  textSize(84);
   textStyle(BOLD);
-  text((m === 0) ? '60' : nf(m, 2), 0, 0);
+  text(currentMinuteDisplay, 0, 0);
   pop();
 
-  // Limit array length (prevent memory overload)
-  if (numbers.length > NUMBERS_PER_GROUP * FUTURE_MINUTES * 5) {
-    numbers.splice(0, numbers.length - NUMBERS_PER_GROUP * FUTURE_MINUTES * 5);
-  }
+  scale(1/scaleFactor);
+  translate(-x, -y);
 }
 
-
-
-// Circle + number for spiral
 function drawSpiralNumber(val, x, y, alpha) {
   push();
   noStroke();
-  fill(255, 140, 0, alpha * 0.4);
-  circle(x, y, 35);
-  textSize(25);
-  fill(255, 90, 0, alpha);
+  fill(255, 140, 0, alpha * 0.4); // soft orange circle
+  circle(x, y, 50); // circle background
+  textSize(28);
+  fill(255, 90, 0, alpha); // text color
   textStyle(BOLD);
   text(val, x, y);
   pop();
 }
 
+// small helper clamp (since p5 doesn't expose clamp globally in strict mode)
+function clamp(v, a, b) {
+  return max(a, min(b, v));
+}
+
+function debugTimeDisplay() {
+  // display for debugging/verification
+  fill(255, 220);
+  textSize(min(width, height) * 0.08);
+  text(nf(hour, 2) + ':' + nf(minute, 2) + ':' + nf(second, 2), width / 2, height / 2 - 30);
+
+  textSize(18);
+  text('hourPercentage: ' + hourPercentage.toFixed(8), width / 2, height / 2 + 20);
+  text('minutePercentage: ' + minutePercentage.toFixed(8), width / 2, height / 2 + 50);
+  text('secondPercentage: ' + secondPercentage.toFixed(8), width / 2, height / 2 + 80);
+}
