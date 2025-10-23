@@ -260,15 +260,15 @@ function draw() {
 }
 
 function onSecondChange() {
-  background(255,0,0)
+  // DEBUG background(255,0,0)
 }
 
 function onMinuteChange() {
-  background(0,255,0)
+  // DEBUG background(0,255,0)
 }
 
 function onHourChange() {
-  background(0,0,255)
+  // DEBUG background(0,0,255)
 }
 
 function drawBlobAndBubbles() {
