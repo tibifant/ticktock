@@ -14,6 +14,8 @@ let minuteChanged = false;
 let secondChanged = false;
 
 let hourFont;
+let minuteFont;
+let secondsFont;
 
 let _cachedPoints = null;
 let _cacheKey = '';
@@ -38,7 +40,10 @@ function preload() {
   bubbleImg1 = loadImage('img/final1.png');
   bubbleImg2 = loadImage('img/final2.png');
   bubbleImg3 = loadImage('img/final3.png');
+  //hourFont = loadFont('fonts/PlusJakartaSans-VariableFont_wght.ttf'); <-- weridly alligned so we will not use that one...
   hourFont = loadFont('fonts/Zain-Regular.ttf');
+  minuteFont = loadFont('fonts/PoetsenOne-Regular.ttf');
+  secondsFont = loadFont('fonts/Inter-VariableFont_opsz,wght.ttf');
 }
 
 
@@ -101,7 +106,7 @@ function updateTimePercentages() {
 
 function updateFakeTimeSpeedupHour(fakeHour) {
   const startupCountdownSeconds = 10; // How long the sketch waits before starting, so you can start recording
-  const totalRuntimeSeconds = 60 * 60; // 3 Minute for full hour cycle
+  const totalRuntimeSeconds = 60 * 60; // 3 Minute for full hour cycle <--------- for 3am change back to 3 * 60
   const totalRuntimeMillis = totalRuntimeSeconds * 1000;
   const speedupFactor = secondsPerHour / totalRuntimeSeconds;
 
@@ -150,7 +155,7 @@ function updateFakeTimeSpeedupHour(fakeHour) {
 
 function draw() {
   background(BG);
-  updateFakeTimeSpeedupHour(22);
+  updateFakeTimeSpeedupHour(22); // <--------- number to change for 3am.
 
   let spiralPosition = {x: WIDTH * 0.8, y: HEIGHT * 0.3}
   let eye1Position = {x: CENTER_X - 250, y: CENTER_Y};
@@ -498,18 +503,20 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
   // --- Display CURRENT minute in center ---
   let currentMinuteDisplay = (minute === 0) ? '0' : nf(minute, 2);
   push();
+  textFont(minuteFont);
   fill(255, 255, 255);
   textSize(84);
   textStyle(BOLD);
   text(currentMinuteDisplay, 0, 0);
   pop();
-
+  
   scale(1/scaleFactor);
   translate(-x, -y);
 }
 
 function drawSpiralNumber(val, x, y, alpha) {
   push();
+  textFont(minuteFont);
   noStroke();
   fill(255, 140, 0, alpha * 0.4); // soft orange circle
   circle(x, y, 50); // circle background
@@ -596,6 +603,7 @@ class Bubble {
 
     // Sekundenzahl mittig
     fill(255);
+    textFont(secondsFont);
     textAlign(CENTER, CENTER);
     textSize(this.d / 3);
     text(this.secondValue, this.x + this.d / 2, this.y + this.d / 2);
