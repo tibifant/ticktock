@@ -101,7 +101,7 @@ function updateTimePercentages() {
 
 function updateFakeTimeSpeedupHour(fakeHour) {
   const startupCountdownSeconds = 10; // How long the sketch waits before starting, so you can start recording
-  const totalRuntimeSeconds = 3 * 60; // 3 Minute for full hour cycle
+  const totalRuntimeSeconds = 60 * 60; // 3 Minute for full hour cycle
   const totalRuntimeMillis = totalRuntimeSeconds * 1000;
   const speedupFactor = secondsPerHour / totalRuntimeSeconds;
 
@@ -150,7 +150,7 @@ function updateFakeTimeSpeedupHour(fakeHour) {
 
 function draw() {
   background(BG);
-  updateFakeTimeSpeedupHour(3);
+  updateFakeTimeSpeedupHour(22);
 
   let spiralPosition = {x: WIDTH * 0.8, y: HEIGHT * 0.3}
   let eye1Position = {x: CENTER_X - 250, y: CENTER_Y};
@@ -196,7 +196,7 @@ function draw() {
   drawNumberPoints(eye1Position.x, eye1Position.y, 300, hour1);
   drawNumberPoints(eye2Position.x, eye2Position.y, 300, hour2);
 
-  drawSpiral(spiralPosition.x, spiralPosition.y, 0.5)
+  drawSpiral(spiralPosition.x, spiralPosition.y, 0.5);
 }
 
 /**
@@ -400,7 +400,7 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
   // Spawn numbers at the start of each minute
   if (minuteChanged) {
     let nextMinute = (minute + 1) % 60;
-    let displayMinute = (nextMinute === 0) ? '60' : nf(nextMinute, 2);
+    let displayMinute = (nextMinute === 0) ? '0' : nf(nextMinute, 2);
 
     // Calculate dynamic travel duration to reach center exactly at next minute
      // time until next minute
@@ -422,7 +422,7 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
 
   // --- Draw orange spiral ---
   stroke(255, 120, 0);
-  strokeWeight(16);
+  strokeWeight(20);
   noFill();
   beginShape();
 
@@ -496,9 +496,9 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
   }
 
   // --- Display CURRENT minute in center ---
-  let currentMinuteDisplay = (minute === 0) ? '60' : nf(minute, 2);
+  let currentMinuteDisplay = (minute === 0) ? '0' : nf(minute, 2);
   push();
-  fill(255, 90, 0);
+  fill(255, 255, 255);
   textSize(84);
   textStyle(BOLD);
   text(currentMinuteDisplay, 0, 0);
@@ -514,7 +514,7 @@ function drawSpiralNumber(val, x, y, alpha) {
   fill(255, 140, 0, alpha * 0.4); // soft orange circle
   circle(x, y, 50); // circle background
   textSize(28);
-  fill(255, 90, 0, alpha); // text color
+  fill(255, 255, 255, alpha); // text color
   textStyle(BOLD);
   text(val, x, y);
   pop();
