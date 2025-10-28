@@ -13,45 +13,136 @@ let hourChanged = false;
 let minuteChanged = false;
 let secondChanged = false;
 
-let hourFont;
+let kablammoFont;
+let zainFont;
 
-let _cachedPoints = null;
-let _cacheKey = '';
+const textPointCache = new Map();
 
-const WIDTH = 1920;
-const HEIGHT = 1080;
+function getFontPointCache(font) {
+  if (!textPointCache.has(font)) {
+    textPointCache.set(font, new Map());
+  }
+  return textPointCache.get(font);
+}
+
+const WIDTH = 1080;
+const HEIGHT = 1920;
 const CENTER_X = WIDTH / 2;
 const CENTER_Y = HEIGHT / 2;
 
 const secondsPerHour = 60 * 60;
+const HOUR_SIMULATION_MINUTES = 3;
+const STARTUP_COUNTDOWN_SECONDS = 10;
 
 let bubbleSpawnX = 0;
 let bubbleSpawnY = 0;
 
-let bubbleImg1 , bubbleImg2, bubbleImg3;
 let bubbles = [];
 let total = 1;
 let lastSpawnedSecondIndex = -1; // bleibt
 let particles = [];
 
 function preload() {
-  bubbleImg1 = loadImage('img/final1.png');
-  bubbleImg2 = loadImage('img/final2.png');
-  bubbleImg3 = loadImage('img/final3.png');
-  hourFont = loadFont('fonts/Zain-Regular.ttf');
+  kablammoFont = loadFont('fonts/Kablammo-Regular.ttf');
+  zainFont = loadFont('fonts/Zain-Regular.ttf');
 }
 
 
 // --- Farben & Stil ---
 const ORANGE = '#FF3A01';
 const MAGENTA = '#FF007B';  // cyberpunkiges Magenta
-const BG = '#000429';
+const BUBBLE_FILL = '#FFC700';
+const BLOB_CENTER_X = WIDTH * 0.1;
+const BLOB_CENTER_Y = HEIGHT * 1.1;
+const BUBBLE_SPAWN_NOISE_SPEED = 0.00035;
+const BUBBLE_OUTWARD_BASE = 80;
+const BUBBLE_OUTWARD_VARIATION = 70;
+const BUBBLE_PERP_SPREAD = 220;
+const HOUR_DIGIT_SWAY_RADIUS = 32;
+const HOUR_DIGIT_SWAY_SPEED = 0.015;
 
 function setup() {
-  createCanvas(1920, 1080);
+  createCanvas(1080, 1920);
   textAlign(CENTER, CENTER);
   noStroke();
   frameRate(120);
+  textFont(kablammoFont);
+}
+
+function drawSunsetGradient() {
+  push();
+  resetMatrix();
+  const ctx = drawingContext;
+  ctx.save();
+
+  const baseGradient = ctx.createLinearGradient(0, 0, 0, height);
+  baseGradient.addColorStop(0.0, '#05071c');
+  baseGradient.addColorStop(0.28, '#172b5a');
+  baseGradient.addColorStop(0.52, '#3b5f98');
+  baseGradient.addColorStop(0.72, '#6e98ce');
+  baseGradient.addColorStop(0.86, '#bed4ef');
+  baseGradient.addColorStop(0.94, '#f2d6bb');
+  baseGradient.addColorStop(1.0, '#f4a25f');
+  ctx.fillStyle = baseGradient;
+  ctx.fillRect(0, 0, width, height);
+
+  const stripeCount = 9;
+  const segments = 10;
+  ctx.globalAlpha = 0.25;
+
+  for (let i = 0; i < stripeCount; i++) {
+    const base = (i + 0.5) / stripeCount;
+    const timeShift = frameCount * 0.004 + i * 0.21;
+    const stripeWidth = width * 0.12 + (noise(i * 0.3, timeShift * 0.15) - 0.5) * width * 0.05;
+    const centerX = width * base + (noise(i * 0.13, timeShift * 0.08) - 0.5) * width * 0.22;
+
+    const leftPoints = [];
+    const rightPoints = [];
+    for (let s = 0; s <= segments; s++) {
+      const t = s / segments;
+      const yPos = t * height;
+      const flowLeft = (noise(i * 0.7, t * 2.2, timeShift) - 0.5) * stripeWidth * 0.75;
+      const flowRight = (noise(i * 0.7 + 5.3, t * 2.2, timeShift) - 0.5) * stripeWidth * 0.75;
+      leftPoints.push({ x: centerX - stripeWidth / 2 + flowLeft, y: yPos });
+      rightPoints.push({ x: centerX + stripeWidth / 2 + flowRight, y: yPos });
+    }
+
+    const stripeGradient = ctx.createLinearGradient(centerX, 0, centerX, height);
+    stripeGradient.addColorStop(0.0, 'rgba(33, 53, 116, 0.0)');
+    stripeGradient.addColorStop(0.25, 'rgba(33, 61, 132, 0.25)');
+    stripeGradient.addColorStop(0.55, 'rgba(84, 118, 181, 0.28)');
+    stripeGradient.addColorStop(0.85, 'rgba(221, 206, 199, 0.18)');
+    stripeGradient.addColorStop(1.0, 'rgba(242, 166, 107, 0.32)');
+    ctx.fillStyle = stripeGradient;
+
+    ctx.beginPath();
+    ctx.moveTo(leftPoints[0].x, leftPoints[0].y);
+    for (let s = 1; s < leftPoints.length; s++) {
+      ctx.lineTo(leftPoints[s].x, leftPoints[s].y);
+    }
+    for (let s = rightPoints.length - 1; s >= 0; s--) {
+      ctx.lineTo(rightPoints[s].x, rightPoints[s].y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  pop();
+}
+
+function getHourDigitOffset(index) {
+  const time = frameCount * HOUR_DIGIT_SWAY_SPEED + index * PI * 0.85;
+  const noiseRadius = noise(index * 1.91, frameCount * 0.01) * 0.45 + 0.55;
+  const primaryRadius = HOUR_DIGIT_SWAY_RADIUS * noiseRadius;
+  const secondaryRadius = primaryRadius * 0.55;
+  const swirl = frameCount * (HOUR_DIGIT_SWAY_SPEED * 0.65) + index * 0.9;
+
+  const offsetX = cos(time) * primaryRadius + sin(time * 2.3 + index * 0.4) * secondaryRadius * 0.55 + (noise(index * 4.7, frameCount * 0.018) - 0.5) * 14;
+  const offsetY = sin(time * 1.2 + 0.6) * primaryRadius * 0.68 + cos(swirl) * secondaryRadius * 0.5 + (noise(index * 7.9 + 30, frameCount * 0.02) - 0.5) * 16;
+
+  return { x: offsetX, y: offsetY };
 }
 
 function updateTime() {
@@ -100,59 +191,71 @@ function updateTimePercentages() {
 }
 
 function updateFakeTimeSpeedupHour(fakeHour) {
-  const startupCountdownSeconds = 10; // How long the sketch waits before starting, so you can start recording
-  const totalRuntimeSeconds = 3 * 60; // 3 Minute for full hour cycle
+  const totalRuntimeSeconds = HOUR_SIMULATION_MINUTES * 60;
   const totalRuntimeMillis = totalRuntimeSeconds * 1000;
-  const speedupFactor = secondsPerHour / totalRuntimeSeconds;
 
-  hour = fakeHour
+  const prevHour = hour;
+  const prevMinute = minute;
+  const prevSecond = second;
 
-  // During startup countdown, freeze time
-  if (millis() / 1000 < startupCountdownSeconds) {
-    minute = 0
-    second = 0
+  hour = fakeHour;
+
+  const elapsedMillis = millis() - STARTUP_COUNTDOWN_SECONDS * 1000;
+
+  // During startup countdown, freeze time at the beginning of the hour
+  if (elapsedMillis < 0) {
+    minute = 0;
+    second = 0;
     millisecond = 0;
 
-    updateTimePercentages()
+    minuteChanged = minute !== prevMinute;
+    secondChanged = second !== prevSecond;
+    hourChanged = hour !== prevHour;
+
+    updateTimePercentages();
 
     return;
   }
 
-  if (millis() - (startupCountdownSeconds * 1000) > totalRuntimeMillis) {
+  if (elapsedMillis >= totalRuntimeMillis) {
     hour = fakeHour + 1;
     minute = 0;
     second = 0;
     millisecond = 0;
 
-    updateTimePercentages()
+    minuteChanged = minute !== prevMinute;
+    secondChanged = second !== prevSecond;
+    hourChanged = hour !== prevHour;
+
+    updateTimePercentages();
 
     return;
   }
 
-  // Clock started, calculate fake speedup time
-
-  const fakeTimeMillis = (millis() - (startupCountdownSeconds * 1000)) * speedupFactor;
-
-  hour = fakeHour;
+  // Clock started, calculate progress across the accelerated hour
+  const clampedElapsed = constrain(elapsedMillis, 0, totalRuntimeMillis);
+  const progress = clampedElapsed / totalRuntimeMillis; // 0..1 across the simulated hour
+  const fakeTimeMillis = progress * secondsPerHour * 1000;
 
   const newMinute = floor((fakeTimeMillis / 1000 / 60) % 60);
   const newSecond = floor((fakeTimeMillis / 1000) % 60);
 
-  minuteChanged = newMinute !== minute;
-  secondChanged = newSecond !== second;
+  minuteChanged = newMinute !== prevMinute;
+  secondChanged = newSecond !== prevSecond;
+  hourChanged = hour !== prevHour;
 
   minute = newMinute;
   second = newSecond;
   millisecond = fakeTimeMillis % 1000;
 
-  updateTimePercentages()
+  updateTimePercentages();
 }
 
 function draw() {
-  background(BG);
-  updateFakeTimeSpeedupHour(3);
+  drawSunsetGradient();
+  updateFakeTimeSpeedupHour(10);
 
-  let spiralPosition = {x: WIDTH * 0.8, y: HEIGHT * 0.3}
+  let spiralPosition = {x: WIDTH * 0.8, y: HEIGHT * 0.26}
   let eye1Position = {x: CENTER_X - 250, y: CENTER_Y};
   let eye2Position = {x: CENTER_X + 250, y: CENTER_Y};
 
@@ -166,14 +269,15 @@ function draw() {
   drawColorBlindCircle(eye2Position.x, eye2Position.y, 400)
 
   // setzt bubbleSpawnX / bubbleSpawnY
-  drawWavyBlob(WIDTH*0.1, HEIGHT*1.3, 800, 10, 0.75, 0.01/1000);
+  drawWavyBlob(BLOB_CENTER_X, BLOB_CENTER_Y, 900, 10, 0.75, 0.01 / 1000);
 
   // globaler Sekundenindex 0..3599
   const secondIndex = Math.floor(totalMillisecondsWithinHour / 1000);
 
   // exakt 1 Bubble pro Sekunde am Spawnpunkt mit aktueller Sekundenzahl
   if (secondIndex !== lastSpawnedSecondIndex) {
-    bubbles.push(new Bubble(bubbleSpawnX, bubbleSpawnY, second, secondIndex));
+    const spawnPoint = getBubbleSpawnPoint();
+    bubbles.push(new Bubble(spawnPoint.x, spawnPoint.y, second, secondIndex));
     lastSpawnedSecondIndex = secondIndex;
   }
 
@@ -192,11 +296,76 @@ function draw() {
   }
   particles = particles.filter(p => !p.dead);
 
+  const hourDigitFont = (hour === 10 || hour === 11) ? zainFont : kablammoFont;
+  const specialHour = hour === 10 || hour === 11;
   fill(255)
-  drawNumberPoints(eye1Position.x, eye1Position.y, 300, hour1);
-  drawNumberPoints(eye2Position.x, eye2Position.y, 300, hour2);
+  drawNumberPoints(eye1Position.x, eye1Position.y, 300, hour1, {
+    font: hourDigitFont,
+    getOffset: specialHour ? () => getHourDigitOffset(0) : undefined
+  });
+  drawNumberPoints(eye2Position.x, eye2Position.y, 300, hour2, {
+    font: hourDigitFont,
+    getOffset: specialHour ? () => getHourDigitOffset(1) : undefined
+  });
 
-  drawSpiral(spiralPosition.x, spiralPosition.y, 0.5)
+  drawSpiral(spiralPosition.x, spiralPosition.y, 0.68)
+}
+
+function getBubbleSpawnPoint() {
+  const timeFactor = totalMillisecondsWithinHour * BUBBLE_SPAWN_NOISE_SPEED;
+
+  const anchorX = bubbleSpawnX;
+  const anchorY = bubbleSpawnY;
+
+  let dirX = anchorX - BLOB_CENTER_X;
+  let dirY = anchorY - BLOB_CENTER_Y;
+  let magnitude = Math.hypot(dirX, dirY);
+  if (magnitude === 0) {
+    dirX = 0;
+    dirY = -1;
+    magnitude = 1;
+  } else {
+    dirX /= magnitude;
+    dirY /= magnitude;
+  }
+
+  const perpX = -dirY;
+  const perpY = dirX;
+
+  const outwardNoise = noise(timeFactor, 0.79) * BUBBLE_OUTWARD_VARIATION;
+  const outwardRandom = random(-BUBBLE_OUTWARD_VARIATION * 0.2, BUBBLE_OUTWARD_VARIATION * 0.8);
+  const alongDirJitter = (noise(timeFactor, 1.67) - 0.4) * 35;
+  const outwardDistance = Math.max(
+    30,
+    BUBBLE_OUTWARD_BASE + outwardNoise + outwardRandom + alongDirJitter
+  );
+
+  const lateralNoise = (noise(timeFactor, 1.31) - 0.5) * BUBBLE_PERP_SPREAD;
+  const lateralRandom = random(-BUBBLE_PERP_SPREAD * 0.35, BUBBLE_PERP_SPREAD * 0.35);
+  const lateralDistance = lateralNoise + lateralRandom;
+
+  const spawnX = anchorX + dirX * outwardDistance + perpX * lateralDistance;
+  const spawnY = anchorY + dirY * outwardDistance + perpY * lateralDistance;
+
+  let finalX = lerp(anchorX, spawnX, 0.78);
+  let finalY = lerp(anchorY, spawnY, 0.78) - random(22, 52);
+
+  let offsetX = finalX - anchorX;
+  let offsetY = finalY - anchorY;
+  const distance = Math.hypot(offsetX, offsetY);
+  const minimumDistance = Math.max(65, BUBBLE_OUTWARD_BASE * 0.9);
+  if (distance < minimumDistance) {
+    const scale = minimumDistance / (distance || 1);
+    finalX = anchorX + offsetX * scale;
+    finalY = anchorY + offsetY * scale;
+  }
+
+  finalY -= random(10, 22);
+
+  return {
+    x: constrain(finalX, -width * 0.05, width - width * 0.05),
+    y: constrain(finalY, height * 0.6, height * 0.96)
+  };
 }
 
 /**
@@ -242,36 +411,57 @@ function drawWavyBlob(xPosition, yPosition, radius = 200, waveAmp = 30, frequenc
 
 
 function drawNumberPoints(x, y, size, numberStr, opts = {}) {
-  x = x-(size/8)
+  x = x - (size / 8);
   const sampleFactor = opts.sampleFactor ?? 0.05; // density of points
   const basePointSize = opts.pointSize ?? max(2, size * 0.05);
+  const font = opts.font ?? kablammoFont;
 
-  // build a cache key so we don't call textToPoints every frame
+  const fontCache = getFontPointCache(font);
   const key = `${numberStr}|${size}|${sampleFactor}`;
-  if (_cacheKey !== key) {
-    _cacheKey = key;
-    _cachedPoints = hourFont.textToPoints(numberStr, 0, 0, size, { sampleFactor, simplifyThreshold: 0 });
+  if (!fontCache.has(key)) {
+    const points = font.textToPoints(numberStr, 0, 0, size, { sampleFactor, simplifyThreshold: 0 });
+    const bounds = font.textBounds(numberStr, 0, 0, size);
+    fontCache.set(key, { points, bounds });
   }
 
-  if (!_cachedPoints || _cachedPoints.length === 0) return;
+  const cacheEntry = fontCache.get(key);
+  const cachedPoints = cacheEntry.points;
+
+  if (!cachedPoints || cachedPoints.length === 0) return;
 
   // compute bounds to center the glyph
-  const b = hourFont.textBounds(numberStr, 0, 0, size);
+  const b = cacheEntry.bounds;
   const offsetX = x - (b.x + b.w / 2);
   const offsetY = y - (b.y + b.h / 2);
 
+  let dynamicOffset = { x: 0, y: 0 };
+  if (typeof opts.getOffset === 'function') {
+    const computed = opts.getOffset(frameCount);
+    if (computed) {
+      dynamicOffset = {
+        x: computed.x ?? 0,
+        y: computed.y ?? 0
+      };
+    }
+  } else if (opts.offset) {
+    dynamicOffset = {
+      x: opts.offset.x ?? 0,
+      y: opts.offset.y ?? 0
+    };
+  }
+
   noStroke();
 
-  for (let i = 0; i < _cachedPoints.length; i++) {
-    const p = _cachedPoints[i];
+  for (let i = 0; i < cachedPoints.length; i++) {
+    const p = cachedPoints[i];
     // optional subtle jitter per-point
     const jitter = (noise(p.x * 0.01, p.y * 0.01, frameCount * 0.01) - 0.5) * (basePointSize * 1.6);
-    const px = p.x + offsetX + jitter;
-    const py = p.y + offsetY + jitter;
+    const px = p.x + offsetX + dynamicOffset.x + jitter;
+    const py = p.y + offsetY + dynamicOffset.y + jitter;
 
     // size varies by animation and small per-point noise
     const s = basePointSize;
-    fill(255, 220);
+    fill(255);
     ellipse(px, py, s, s);
   }
 }
@@ -284,6 +474,7 @@ function drawColorBlindCircle(x, y, size, opts = {}) {
   const smallRadius = opts.smallRadius ?? max(2, size * 0.035);
   const density = 0.5; // packing density 0..1
   const jitter = opts.jitter ?? 0.6; // per-point jitter multiplier
+  const jitterTime = frameCount * 0.02;
 
   // parse current canvas fill color (works if user called fill(...) before)
   let baseCss = (drawingContext && drawingContext.fillStyle) ? drawingContext.fillStyle : '#ffffff';
@@ -376,8 +567,11 @@ function drawColorBlindCircle(x, y, size, opts = {}) {
       // small per-point offset jitter
       const jx = (noise(px * 0.01, py * 0.01, frameCount * 0.01) - 0.5) * smallRadius * jitter;
       const jy = (noise(px * 0.02, py * 0.02, frameCount * 0.02) - 0.5) * smallRadius * jitter;
-      const finalX = x + px + jx;
-      const finalY = y + py + jy;
+      const dynamicAmp = smallRadius * jitter * 0.55;
+      const dx = (noise(px * 0.05 + 13.37, py * 0.05, jitterTime) - 0.5) * dynamicAmp;
+      const dy = (noise(px * 0.05 - 42.1, py * 0.05 + 7.2, jitterTime + 40.0) - 0.5) * dynamicAmp;
+      const finalX = x + px + jx + dx;
+      const finalY = y + py + jy + dy;
       // pick a palette color
       const col = palette[placed % palette.length];
       fill(col.r, col.g, col.b, col.a);
@@ -389,7 +583,7 @@ function drawColorBlindCircle(x, y, size, opts = {}) {
 
 let numbers = [];
 
-const NUMBERS_PER_GROUP = 20; // numbers spawned per minute
+const SPIRAL_TRAVEL_SECONDS = 60; // seconds for the next minute to reach the center
 
 function drawSpiral(x, y, scaleFactor = 1.0) {
   translate(x, y);
@@ -397,32 +591,27 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
 
   let ms = totalMillisecondsWithinHour;
 
-  // Spawn numbers at the start of each minute
+  const nextMinuteValue = (minute + 1) % 60;
+  const displayMinute = (nextMinuteValue === 0) ? '60' : nf(nextMinuteValue, 2);
+
   if (minuteChanged) {
-    let nextMinute = (minute + 1) % 60;
-    let displayMinute = (nextMinute === 0) ? '60' : nf(nextMinute, 2);
-
-    // Calculate dynamic travel duration to reach center exactly at next minute
-     // time until next minute
-    let travelDuration = 60 - second; // travel time in seconds
-
-    for (let i = 0; i < NUMBERS_PER_GROUP; i++) {
-      numbers.push({
-        value: displayMinute,
-        born: ms + i * (travelDuration * 1000 / NUMBERS_PER_GROUP),
-        travelDuration: travelDuration
-      });
-    }
-
-    // Keep reasonable cap
-    while (numbers.length > NUMBERS_PER_GROUP * 2) {
-      numbers.shift();
-    }
+    numbers = [{
+      value: displayMinute,
+      born: ms,
+      travelDuration: SPIRAL_TRAVEL_SECONDS
+    }];
+  } else if (numbers.length === 0 || numbers[0].value !== displayMinute) {
+    const elapsedInCurrentMinute = second + millisecond / 1000;
+    numbers = [{
+      value: displayMinute,
+      born: ms - elapsedInCurrentMinute * 1000,
+      travelDuration: SPIRAL_TRAVEL_SECONDS
+    }];
   }
 
   // --- Draw orange spiral ---
   stroke(255, 120, 0);
-  strokeWeight(16);
+  strokeWeight(26);
   noFill();
   beginShape();
 
@@ -452,12 +641,14 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
 
   // --- Animate numbers ---
   for (let i = 0; i < numbers.length; i++) {
-    let life = (ms - numbers[i].born) / 1000.0;
+    const entry = numbers[i];
+    let life = (ms - entry.born) / 1000.0;
     if (life < 0) continue; // wait for staggered start
 
-    let travelDuration = numbers[i].travelDuration;
+    let travelDuration = entry.travelDuration;
     let a_num, r_num;
-    let currentAngleProgress = map(life, 0, travelDuration, startAngle - PI * 1.5, endAngle);
+    const progress = constrain(life / travelDuration, 0, 1);
+    let currentAngleProgress = lerp(startAngle - PI * 1.5, endAngle, progress);
 
     // Tail phase
     if (currentAngleProgress < startAngle) {
@@ -465,7 +656,7 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
       let spiralStartY = maxRadius * sin(startAngle);
       let tailProgressX = map(currentAngleProgress, startAngle - PI * 1.5, startAngle, tailStartX, spiralStartX);
       let tailProgressY = map(currentAngleProgress, startAngle - PI * 1.5, startAngle, tailStartY, spiralStartY);
-      drawSpiralNumber(numbers[i].value, tailProgressX, tailProgressY, 255);
+      drawSpiralNumber(entry.value, tailProgressX, tailProgressY, 255);
       continue;
     }
 
@@ -492,15 +683,16 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
       }
     }
 
-    drawSpiralNumber(numbers[i].value, x, y, alpha);
+    drawSpiralNumber(entry.value, x, y, alpha);
   }
 
   // --- Display CURRENT minute in center ---
   let currentMinuteDisplay = (minute === 0) ? '60' : nf(minute, 2);
   push();
-  fill(255, 90, 0);
+  fill(255);
   textSize(84);
-  textStyle(BOLD);
+  textStyle(NORMAL);
+  textFont(kablammoFont);
   text(currentMinuteDisplay, 0, 0);
   pop();
 
@@ -514,8 +706,9 @@ function drawSpiralNumber(val, x, y, alpha) {
   fill(255, 140, 0, alpha * 0.4); // soft orange circle
   circle(x, y, 50); // circle background
   textSize(28);
-  fill(255, 90, 0, alpha); // text color
-  textStyle(BOLD);
+  textStyle(NORMAL);
+  textFont(kablammoFont);
+  fill(255, alpha); // text color
   text(val, x, y);
   pop();
 }
@@ -527,7 +720,8 @@ function clamp(v, a, b) {
 
 function debugTimeDisplay() {
   // display for debugging/verification
-  fill(255, 220);
+  fill(255);
+  textFont(kablammoFont);
   textSize(min(width, height) * 0.08);
   text(nf(hour, 2) + ':' + nf(minute, 2) + ':' + nf(second, 2), width / 2, height / 2 - 30);
 
@@ -568,14 +762,21 @@ class Droplet {
 class Bubble {
   constructor(x, y, secondValue, spawnSecondIndex) {
     this.d = random(50, 200);
-    this.x = x;
-    this.y = y-100;
+    const clampedX = constrain(x, -this.d * 0.3, width - this.d * 0.7);
+    const clampedY = constrain(y, height * 0.55, height * 1.05);
+    this.x = clampedX;
+    this.y = clampedY - 100;
     this.speed = random(1, 4);
-    this.currentImage = random([bubbleImg1, bubbleImg2, bubbleImg3]);
     this.secondValue = secondValue;           // angezeigte Sekunde
     this.spawnSecondIndex = spawnSecondIndex; // 0..3599 beim Spawn
     this.isDead = false;
     this.popped = false;
+    this.baseRadius = this.d / 2;
+    this.vertexCount = floor(random(16, 26));
+    this.noiseSeed = random(1000);
+    this.noiseScale = random(0.6, 1.2);
+    this.wobbleStrength = random(0.18, 0.32);
+    this.wobbleSpeed = random(0.006, 0.015);
   }
 
   // currentSecondIndex = globaler Sekundenindex 0..3599 aus draw()
@@ -592,11 +793,58 @@ class Bubble {
 
   draw() {
     if (this.isDead) return;
-    image(this.currentImage, this.x, this.y, this.d, this.d);
+    const cx = this.x + this.d / 2;
+    const cy = this.y + this.d / 2;
+
+    push();
+    translate(cx, cy);
+
+    const points = [];
+    const step = TWO_PI / this.vertexCount;
+    for (let i = 0; i < this.vertexCount; i++) {
+      const angle = i * step;
+      const noiseValue = noise(
+        this.noiseSeed + cos(angle) * this.noiseScale,
+        this.noiseSeed + sin(angle) * this.noiseScale,
+        this.noiseSeed + frameCount * this.wobbleSpeed
+      );
+      const radius = this.baseRadius * (0.75 + noiseValue * this.wobbleStrength);
+      const px = cos(angle) * radius;
+      const py = sin(angle) * radius;
+      points.push({ x: px, y: py });
+    }
+
+    const bubbleColor = color(BUBBLE_FILL);
+    bubbleColor.setAlpha(188);
+    stroke(255, 236, 170, 170);
+    strokeWeight(max(2, this.d * 0.03));
+    fill(bubbleColor);
+    beginShape();
+    const pointCount = points.length;
+    if (pointCount >= 2) {
+      const last = points[pointCount - 1];
+      curveVertex(last.x, last.y);
+      for (let i = 0; i < pointCount; i++) {
+        const p = points[i];
+        curveVertex(p.x, p.y);
+      }
+      const first = points[0];
+      const second = points[1 % pointCount];
+      curveVertex(first.x, first.y);
+      curveVertex(second.x, second.y);
+    }
+    endShape();
+
+    noStroke();
+    fill(255, 245, 200, 120);
+    ellipse(-this.baseRadius * 0.3, -this.baseRadius * 0.35, this.baseRadius * 0.9, this.baseRadius * 0.6);
+
+    pop();
 
     // Sekundenzahl mittig
     fill(255);
     textAlign(CENTER, CENTER);
+    textFont(kablammoFont);
     textSize(this.d / 3);
     text(this.secondValue, this.x + this.d / 2, this.y + this.d / 2);
   }
