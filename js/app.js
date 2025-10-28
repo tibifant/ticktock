@@ -45,6 +45,10 @@ let particles = [];
 function preload() {
   kablammoFont = loadFont('fonts/Kablammo-Regular.ttf');
   zainFont = loadFont('fonts/Zain-Regular.ttf');
+  //hourFont = loadFont('fonts/PlusJakartaSans-VariableFont_wght.ttf'); <-- weridly alligned so we will not use that one...
+  hourFont = loadFont('fonts/Zain-Regular.ttf');
+  minuteFont = loadFont('fonts/PoetsenOne-Regular.ttf');
+  secondsFont = loadFont('fonts/Inter-VariableFont_opsz,wght.ttf');
 }
 
 
