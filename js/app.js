@@ -16,6 +16,10 @@ let secondChanged = false;
 let kablammoFont;
 let zainFont;
 
+let hourFont;
+let minuteFont;
+let secondsFont;
+
 const textPointCache = new Map();
 
 function getFontPointCache(font) {
@@ -31,7 +35,7 @@ const CENTER_X = WIDTH / 2;
 const CENTER_Y = HEIGHT / 2;
 
 const secondsPerHour = 60 * 60;
-const HOUR_SIMULATION_MINUTES = 3;
+const HOUR_SIMULATION_MINUTES = 60;
 const STARTUP_COUNTDOWN_SECONDS = 10;
 
 let bubbleSpawnX = 0;
@@ -70,7 +74,7 @@ function setup() {
   textAlign(CENTER, CENTER);
   noStroke();
   frameRate(120);
-  textFont(kablammoFont);
+  textFont(hourFont);
 }
 
 function drawSunsetGradient() {
@@ -257,7 +261,7 @@ function updateFakeTimeSpeedupHour(fakeHour) {
 
 function draw() {
   drawSunsetGradient();
-  updateFakeTimeSpeedupHour(10);
+  updateFakeTimeSpeedupHour(22);
 
   let spiralPosition = {x: WIDTH * 0.8, y: HEIGHT * 0.26}
   let eye1Position = {x: CENTER_X - 250, y: CENTER_Y};
@@ -418,7 +422,7 @@ function drawNumberPoints(x, y, size, numberStr, opts = {}) {
   x = x - (size / 8);
   const sampleFactor = opts.sampleFactor ?? 0.05; // density of points
   const basePointSize = opts.pointSize ?? max(2, size * 0.05);
-  const font = opts.font ?? kablammoFont;
+  const font = hourFont;
 
   const fontCache = getFontPointCache(font);
   const key = `${numberStr}|${size}|${sampleFactor}`;
@@ -596,7 +600,7 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
   let ms = totalMillisecondsWithinHour;
 
   const nextMinuteValue = (minute + 1) % 60;
-  const displayMinute = (nextMinuteValue === 0) ? '60' : nf(nextMinuteValue, 2);
+  const displayMinute = (nextMinuteValue === 0) ? '0' : nf(nextMinuteValue, 2);
 
   if (minuteChanged) {
     numbers = [{
@@ -691,12 +695,12 @@ function drawSpiral(x, y, scaleFactor = 1.0) {
   }
 
   // --- Display CURRENT minute in center ---
-  let currentMinuteDisplay = (minute === 0) ? '60' : nf(minute, 2);
+  let currentMinuteDisplay = (minute === 0) ? '0' : nf(minute, 2);
   push();
   fill(255);
   textSize(84);
   textStyle(NORMAL);
-  textFont(kablammoFont);
+  textFont(minuteFont);
   text(currentMinuteDisplay, 0, 0);
   pop();
 
@@ -711,7 +715,7 @@ function drawSpiralNumber(val, x, y, alpha) {
   circle(x, y, 50); // circle background
   textSize(28);
   textStyle(NORMAL);
-  textFont(kablammoFont);
+  textFont(minuteFont);
   fill(255, alpha); // text color
   text(val, x, y);
   pop();
@@ -848,7 +852,7 @@ class Bubble {
     // Sekundenzahl mittig
     fill(255);
     textAlign(CENTER, CENTER);
-    textFont(kablammoFont);
+    textFont(secondsFont);
     textSize(this.d / 3);
     text(this.secondValue, this.x + this.d / 2, this.y + this.d / 2);
   }
